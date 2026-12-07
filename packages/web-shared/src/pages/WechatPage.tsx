@@ -121,7 +121,7 @@ export function WechatPage() {
         session.membershipId,
       ),
     onSuccess: () => {
-      message.success("群记录与开户任务已创建");
+      message.success("群记录与激活任务已创建");
       setGroupOpen(false);
       groupForm.resetFields();
       void queryClient.invalidateQueries({ queryKey: ["wechat-groups"] });
@@ -182,7 +182,7 @@ export function WechatPage() {
     onSuccess: () => {
       setActivationError(null);
       setActivationDetails([]);
-      message.success("开户清单通过，企业专属群已激活");
+      message.success("激活检查通过，企业专属群已激活");
       void queryClient.invalidateQueries({ queryKey: ["wechat-groups"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
@@ -428,7 +428,7 @@ export function WechatPage() {
                         loading={activateGroup.isPending}
                         onClick={() => activateGroup.mutate(group)}
                       >
-                        执行开户检查并激活
+                        执行激活检查
                       </Button>
                     ) : null}
                     <Button

@@ -13,7 +13,7 @@
 | POST /wechat/groups/{id}/bind | 群绑定证据及版本 |
 | POST /wechat/bindings/challenge | 一次性验证码 |
 | POST /wechat/bindings/{id}/verify | 绑定核验 |
-| POST /wechat/groups/{id}/activate | 开户清单校验 |
+| POST /wechat/groups/{id}/activate | 群激活检查清单校验 |
 | PATCH /wechat/groups/{id}/policy | 版本化群策略、权限 |
 | GET /wechat/groups/{id}/messages | 分页授权消息；原件单独授权 |
 | POST /agent/heartbeat | 设备/能力/群健康 |
@@ -60,7 +60,7 @@
 | 分组 | 已实现端点 | 说明 |
 |---|---|---|
 | 认证 | `POST /auth/login`、`POST /auth/logout`、`GET /auth/me`、`POST /auth/register` | HttpOnly Cookie + Bearer；数据库会话撤销；登录限流；邀请注册 |
-| 组织 | `GET /organizations`、`POST /partner-relationships`、`GET/POST /relationships`、`POST /relationships/{id}/assignments` | 企业与单一合作身份原子创建、自动编号、建群任务、人员分配 |
+| 组织 | `GET /organizations`、`POST /partner-relationships`、`POST /organizations/{id}/archive-unlinked`、`GET/POST /relationships`、`POST /relationships/{id}/assignments` | 企业与单一合作身份原子创建、自动编号、建群任务、历史未关联档案归档、人员分配 |
 | 成员 | `GET /members`、`POST /members/invitations`、`POST /members/wechat-contacts`、`PATCH /members/{id}/status` | 组织/岗位隔离、仅微信联系人、停用并撤销旧会话 |
 | 微信 | `GET/POST /wechat/groups`、群证据/激活/成员、身份挑战/验证/解绑、`GET /wechat/identities`、`POST /wechat/devices`、发送任务排队 | 每个关系最多一个 ACTIVE 群；昵称不作授权 |
 | Agent | `POST /agent/heartbeat`、`POST /agent/messages/batch`、`POST /agent/tasks/claim`、`POST /agent/tasks/{id}/result` | `X-Device-Key`；v1 Schema；租约；UNKNOWN 不重试 |

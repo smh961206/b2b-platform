@@ -4,7 +4,7 @@
 
 | 事件 | 生产者 | 消费动作 |
 |---|---|---|
-| relationship.created | 组织 | 建群开户任务 |
+| relationship.created | 组织 | 建群激活任务 |
 | group.activated / binding.revoked | IAM | 更新设备任务、取消失效权限动作 |
 | message.received | 消息 | 分类/提取（历史仅回放） |
 | attachment.ready | 附件 | 文件解析任务 |

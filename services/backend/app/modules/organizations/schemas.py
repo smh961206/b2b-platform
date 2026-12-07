@@ -30,3 +30,7 @@ class StaffAssignmentCreate(BaseModel):
     internal_member_id: UUID
     duty: str = Field(min_length=2, max_length=40)
     primary: bool = False
+
+
+class UnlinkedOrganizationArchive(BaseModel):
+    reason: str = Field(min_length=2, max_length=500)

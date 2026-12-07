@@ -396,7 +396,7 @@ def activate_group(
             raise conflict("只有待验证群可以激活")
         errors = activate_group_checks(db, group, context)
         if errors:
-            raise APIError(409, "ACTIVATION_CHECKLIST_INCOMPLETE", "开户检查未通过", errors)
+            raise APIError(409, "ACTIVATION_CHECKLIST_INCOMPLETE", "群激活检查未通过", errors)
         group.status = GroupStatus.ACTIVE
         group.verified_at = datetime.now(UTC)
         group.verified_by_member_id = context.membership.id

@@ -23,6 +23,7 @@ test("admin logs in and uses real organization, member, and WeChat pages", async
   await page.getByRole("menuitem", { name: "企业关系" }).click();
   await expect(page.getByRole("table").getByText("华材工业演示")).toBeVisible();
   await expect(page.getByRole("table").getByText("远航制造演示")).toBeVisible();
+  await expect(page.getByText("已登记合作企业")).toHaveCount(0);
 
   const newOrganizationName = `E2E合作企业-${Date.now()}`;
   await page.getByRole("button", { name: "新增合作企业" }).click();
@@ -39,9 +40,11 @@ test("admin logs in and uses real organization, member, and WeChat pages", async
   await supplierOption.click();
   await page.getByRole("button", { name: "创建并生成建群任务" }).click();
   await expect(page.getByText(/合作企业已创建，关系编号 SUP-/)).toBeVisible();
-  await expect(
-    page.getByText(`${newOrganizationName} · 上游供应商`),
-  ).toBeVisible();
+  const createdRow = page.getByRole("row", {
+    name: new RegExp(newOrganizationName),
+  });
+  await expect(createdRow.getByText("上游供应商")).toBeVisible();
+  await expect(createdRow.getByText("群待激活")).toBeVisible();
 
   await expect(
     page

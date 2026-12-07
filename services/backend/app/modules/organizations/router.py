@@ -13,6 +13,8 @@ from app.api.deps import (
 from app.api.responses import envelope
 from app.core.exceptions import APIError, conflict, not_found
 from app.domain.enums import (
+    MemberStatus,
+    OrganizationStatus,
     OrganizationType,
     RelationshipDirection,
     RelationshipStatus,
@@ -28,6 +30,7 @@ from app.modules.organizations.schemas import (
     PartnerRelationshipCreate,
     RelationshipCreate,
     StaffAssignmentCreate,
+    UnlinkedOrganizationArchive,
 )
 from app.modules.organizations.service import (
     create_group_provisioning_task,
@@ -38,6 +41,7 @@ from app.modules.organizations.service import (
 )
 from app.services.audit import add_user_audit
 from app.services.commands import run_idempotent_command
+from app.services.events import add_outbox_event
 
 router = APIRouter(tags=["organizations"])
 
@@ -113,6 +117,90 @@ def list_organizations(
                 ),
             }
         )
+    return envelope(request, data)
+
+
+@router.post("/organizations/{organization_id}/archive-unlinked")
+def archive_unlinked_organization(
+    organization_id: UUID,
+    payload: UnlinkedOrganizationArchive,
+    request: Request,
+    context: CurrentContext,
+    db: DatabaseSession,
+    idempotency_key: str = Header(alias="Idempotency-Key"),
+) -> dict[str, object]:
+    validate_org_admin(context)
+    if context.organization.org_type != OrganizationType.MERCHANT:
+        raise APIError(403, "PERMISSION_DENIED", "外部企业不能清理企业档案")
+
+    def operation() -> dict[str, object]:
+        organization = db.get(Organization, organization_id)
+        if (
+            organization is None
+            or organization.org_type != OrganizationType.PARTNER
+            or organization.status != OrganizationStatus.ACTIVE
+        ):
+            raise not_found("待处理企业档案")
+        relationship = db.scalar(
+            select(BusinessRelationship.id).where(
+                BusinessRelationship.partner_org_id == organization.id,
+                BusinessRelationship.status != RelationshipStatus.ARCHIVED,
+            )
+        )
+        if relationship is not None:
+            raise conflict("该企业已有合作关系，不能作为未关联档案归档")
+        active_member = db.scalar(
+            select(OrganizationMember.id).where(
+                OrganizationMember.org_id == organization.id,
+                OrganizationMember.status == MemberStatus.ACTIVE,
+            )
+        )
+        if active_member is not None:
+            raise conflict("该企业仍有有效成员，请先处理成员或保留档案")
+
+        before_status = organization.status.value
+        organization.status = OrganizationStatus.ARCHIVED
+        organization.version += 1
+        add_user_audit(
+            db,
+            context,
+            action="organization.unlinked_archived",
+            subject_type="organization",
+            subject_id=str(organization.id),
+            before={"status": before_status},
+            after={"status": organization.status.value},
+            reason=payload.reason,
+        )
+        add_outbox_event(
+            db,
+            context,
+            merchant_org_id=context.organization.id,
+            event_type="organization.unlinked_archived",
+            aggregate_type="organization",
+            aggregate_id=organization.id,
+            aggregate_version=organization.version,
+            payload={
+                "organization_id": str(organization.id),
+                "reason": payload.reason,
+            },
+        )
+        db.flush()
+        return {
+            "organization_id": str(organization.id),
+            "status": organization.status.value,
+        }
+
+    data = run_idempotent_command(
+        db,
+        context,
+        command="organization.archive_unlinked",
+        idempotency_key=idempotency_key,
+        payload={
+            "organization_id": str(organization_id),
+            "reason": payload.reason,
+        },
+        operation=operation,
+    )
     return envelope(request, data)
 
 

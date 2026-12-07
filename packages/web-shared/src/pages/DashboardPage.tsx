@@ -115,7 +115,7 @@ export function DashboardPage() {
           <Card title="下一步工作" extra={<Tag>P1</Tag>}>
             <Space direction="vertical" size={14} style={{ width: "100%" }}>
               <Typography.Paragraph style={{ margin: 0 }}>
-                核对每一个合作关系的企业人员、微信身份和唯一有效群；未通过开户清单的群不会进入自动发送范围。
+                核对每一个合作关系的企业人员、微信身份和唯一有效群；未通过激活检查的群不会进入自动发送范围。
               </Typography.Paragraph>
               <Space wrap>
                 <Button

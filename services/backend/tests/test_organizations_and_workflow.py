@@ -6,8 +6,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
 from app.core.database import SessionLocal
-from app.domain.enums import GroupStatus, RelationshipDirection, RelationshipStatus
-from app.domain.organizations.models import BusinessRelationship
+from app.domain.enums import (
+    GroupStatus,
+    OrganizationStatus,
+    OrganizationType,
+    RelationshipDirection,
+    RelationshipStatus,
+)
+from app.domain.organizations.models import BusinessRelationship, Organization
 from app.domain.wechat.models import WeChatGroup
 from app.services.event_worker import dispatch_outbox_batch
 from tests.conftest import API
@@ -107,6 +113,32 @@ def test_only_one_active_group_per_relationship(client: TestClient, login_header
         )
         with pytest.raises(IntegrityError):
             db.commit()
+
+
+def test_admin_can_archive_legacy_unlinked_organization(client: TestClient, login_headers) -> None:
+    headers = login_headers()
+    suffix = uuid4().hex[:8]
+    with SessionLocal() as db:
+        organization = Organization(
+            name=f"历史未关联企业-{suffix}",
+            legal_name=f"历史未关联企业（{suffix}）有限公司",
+            org_type=OrganizationType.PARTNER,
+            status=OrganizationStatus.ACTIVE,
+        )
+        db.add(organization)
+        db.commit()
+        organization_id = organization.id
+
+    archive = client.post(
+        f"{API}/organizations/{organization_id}/archive-unlinked",
+        headers={**headers, "Idempotency-Key": f"archive-{suffix}"},
+        json={"reason": "旧版流程遗留，确认无合作关系"},
+    )
+    assert archive.status_code == 200, archive.text
+    assert archive.json()["data"]["status"] == "ARCHIVED"
+
+    organizations = client.get(f"{API}/organizations", headers=headers).json()["data"]
+    assert all(item["id"] != str(organization_id) for item in organizations)
 
 
 def test_outbox_and_inbox_dispatch_are_idempotent(client: TestClient, login_headers) -> None:
