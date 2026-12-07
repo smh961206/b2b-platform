@@ -3,10 +3,18 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
+from app.core.exceptions import APIError
+from app.modules.iam.router import members_router
+from app.modules.iam.router import router as auth_router
+from app.modules.organizations.router import router as organizations_router
+from app.modules.wechat.agent_router import router as agent_router
+from app.modules.wechat.router import router as wechat_router
+from app.modules.workflow.router import router as operations_router
 
 settings = get_settings()
 
@@ -54,6 +62,43 @@ async def value_error_handler(request: Request, exc: ValueError) -> JSONResponse
     )
 
 
+@app.exception_handler(APIError)
+async def api_error_handler(request: Request, exc: APIError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "request_id": getattr(request.state, "request_id", None),
+            "error": {
+                "code": exc.code,
+                "message": exc.message,
+                "details": exc.details,
+            },
+        },
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    fields = [
+        {
+            "field": ".".join(str(part) for part in error["loc"] if part != "body"),
+            "message": error["msg"],
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content={
+            "request_id": getattr(request.state, "request_id", None),
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "请求字段不符合要求",
+                "details": fields,
+            },
+        },
+    )
+
+
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
     return {
@@ -74,3 +119,13 @@ def system_info() -> dict[str, object]:
         "real_side_effects_allowed": settings.allow_real_side_effects,
     }
 
+
+for api_router in (
+    auth_router,
+    members_router,
+    organizations_router,
+    wechat_router,
+    agent_router,
+    operations_router,
+):
+    app.include_router(api_router, prefix=settings.api_v1_prefix)

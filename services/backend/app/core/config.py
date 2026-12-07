@@ -30,16 +30,14 @@ class Settings(BaseSettings):
         default="http://localhost:5173,http://localhost:5174,http://localhost:5175",
         alias="B2B_CORS_ORIGINS",
     )
-    allow_real_side_effects: bool = Field(
-        default=False, alias="B2B_ALLOW_REAL_SIDE_EFFECTS"
-    )
+    allow_real_side_effects: bool = Field(default=False, alias="B2B_ALLOW_REAL_SIDE_EFFECTS")
     wxauto_enabled: bool = Field(default=False, alias="WXAUTO_ENABLED")
     wxauto_mode: str = Field(default="mock", alias="WXAUTO_MODE")
     storage_backend: str = Field(default="local", alias="STORAGE_BACKEND")
     local_storage_path: str = Field(default="./var/storage", alias="LOCAL_STORAGE_PATH")
-    s3_endpoint_url: str = Field(default="http://localhost:9000", alias="S3_ENDPOINT_URL")
-    s3_access_key: str = Field(default="minio_local", alias="S3_ACCESS_KEY")
-    s3_secret_key: str = Field(default="minio_local_only", alias="S3_SECRET_KEY")
+    s3_endpoint_url: str = Field(default="http://localhost:4566", alias="S3_ENDPOINT_URL")
+    s3_access_key: str = Field(default="localstack_dev", alias="S3_ACCESS_KEY")
+    s3_secret_key: str = Field(default="localstack_dev_only", alias="S3_SECRET_KEY")
     s3_bucket: str = Field(default="b2b-platform", alias="S3_BUCKET")
     s3_region: str = Field(default="us-east-1", alias="S3_REGION")
 
@@ -69,4 +67,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-

@@ -1,0 +1,285 @@
+from datetime import UTC, datetime
+from uuid import UUID
+
+from fastapi import APIRouter, Header, Request
+from sqlalchemy import select
+
+from app.api.deps import (
+    CurrentContext,
+    DatabaseSession,
+    authorized_relationships,
+    get_authorized_relationship,
+)
+from app.api.responses import envelope
+from app.core.exceptions import APIError, conflict, not_found
+from app.domain.enums import (
+    OrganizationType,
+    RelationshipDirection,
+    RelationshipStatus,
+    StaffAssignmentStatus,
+)
+from app.domain.iam.models import OrganizationMember
+from app.domain.organizations.models import (
+    BusinessRelationship,
+    Organization,
+    StaffAssignment,
+)
+from app.modules.organizations.schemas import (
+    OrganizationCreate,
+    RelationshipCreate,
+    StaffAssignmentCreate,
+)
+from app.modules.organizations.service import (
+    create_group_provisioning_task,
+    dashboard_counts,
+    relationship_projection,
+    validate_org_admin,
+)
+from app.services.audit import add_user_audit
+from app.services.commands import run_idempotent_command
+
+router = APIRouter(tags=["organizations"])
+
+
+@router.get("/dashboard")
+def dashboard(request: Request, context: CurrentContext, db: DatabaseSession) -> dict[str, object]:
+    return envelope(request, dashboard_counts(db, context))
+
+
+@router.get("/organizations")
+def list_organizations(
+    request: Request, context: CurrentContext, db: DatabaseSession
+) -> dict[str, object]:
+    data: list[dict[str, object]] = [
+        {
+            "id": str(context.organization.id),
+            "name": context.organization.name,
+            "legal_name": context.organization.legal_name,
+            "org_type": context.organization.org_type.value,
+            "status": context.organization.status.value,
+            "is_self": True,
+        }
+    ]
+    relationships = authorized_relationships(db, context)
+    for partner_id in dict.fromkeys(relationship.partner_org_id for relationship in relationships):
+        partner = db.get(Organization, partner_id)
+        if partner:
+            data.append(
+                {
+                    "id": str(partner.id),
+                    "name": partner.name,
+                    "legal_name": partner.legal_name,
+                    "org_type": partner.org_type.value,
+                    "status": partner.status.value,
+                    "is_self": False,
+                }
+            )
+    return envelope(request, data)
+
+
+@router.post("/organizations")
+def create_organization(
+    payload: OrganizationCreate,
+    request: Request,
+    context: CurrentContext,
+    db: DatabaseSession,
+    idempotency_key: str = Header(alias="Idempotency-Key"),
+) -> dict[str, object]:
+    validate_org_admin(context)
+    if context.organization.org_type != OrganizationType.MERCHANT:
+        raise APIError(403, "PERMISSION_DENIED", "外部企业不能创建交易主体")
+
+    def operation() -> dict[str, object]:
+        duplicate = db.scalar(
+            select(Organization).where(
+                Organization.name == payload.name.strip(),
+                Organization.org_type == OrganizationType.PARTNER,
+            )
+        )
+        if duplicate:
+            raise conflict("同名合作企业已存在")
+        organization = Organization(
+            name=payload.name.strip(),
+            legal_name=payload.legal_name.strip() if payload.legal_name else None,
+            registration_ref=payload.registration_ref,
+            org_type=OrganizationType.PARTNER,
+        )
+        db.add(organization)
+        db.flush()
+        add_user_audit(
+            db,
+            context,
+            action="organization.created",
+            subject_type="organization",
+            subject_id=str(organization.id),
+            after={
+                "name": organization.name,
+                "org_type": organization.org_type.value,
+            },
+        )
+        db.flush()
+        return {
+            "id": str(organization.id),
+            "name": organization.name,
+            "org_type": organization.org_type.value,
+            "code": organization.legal_name,
+        }
+
+    data = run_idempotent_command(
+        db,
+        context,
+        command="organization.create",
+        idempotency_key=idempotency_key,
+        payload=payload.model_dump(mode="json"),
+        operation=operation,
+    )
+    return envelope(request, data)
+
+
+@router.get("/relationships")
+def list_relationships(
+    request: Request, context: CurrentContext, db: DatabaseSession
+) -> dict[str, object]:
+    relationships = authorized_relationships(db, context)
+    return envelope(request, [relationship_projection(db, item) for item in relationships])
+
+
+@router.post("/relationships")
+def create_relationship(
+    payload: RelationshipCreate,
+    request: Request,
+    context: CurrentContext,
+    db: DatabaseSession,
+    idempotency_key: str = Header(alias="Idempotency-Key"),
+) -> dict[str, object]:
+    validate_org_admin(context)
+    if context.organization.org_type != OrganizationType.MERCHANT:
+        raise APIError(403, "PERMISSION_DENIED", "外部企业不能创建合作关系")
+    try:
+        direction = RelationshipDirection(payload.direction)
+    except ValueError:
+        raise APIError(422, "INVALID_DIRECTION", "供货方向必须是 SUPPLIER 或 CUSTOMER") from None
+
+    def operation() -> dict[str, object]:
+        partner = db.get(Organization, payload.partner_org_id)
+        if partner is None or partner.status != "ACTIVE":
+            raise not_found("合作企业")
+        if partner.org_type != OrganizationType.PARTNER:
+            raise APIError(422, "INVALID_PARTNER", "合作方必须是外部企业")
+        existing = db.scalar(
+            select(BusinessRelationship).where(
+                BusinessRelationship.merchant_org_id == context.organization.id,
+                BusinessRelationship.partner_org_id == partner.id,
+                BusinessRelationship.direction == direction,
+            )
+        )
+        if existing:
+            raise conflict("该企业在此方向已有合作关系")
+        relationship = BusinessRelationship(
+            merchant_org_id=context.organization.id,
+            partner_org_id=partner.id,
+            direction=direction,
+            status=RelationshipStatus.ACTIVE,
+            code=payload.code,
+        )
+        db.add(relationship)
+        db.flush()
+        task = create_group_provisioning_task(db, context, relationship=relationship)
+        add_user_audit(
+            db,
+            context,
+            action="relationship.created",
+            subject_type="relationship",
+            subject_id=str(relationship.id),
+            after={
+                "partner_org_id": str(partner.id),
+                "direction": direction.value,
+                "provisioning_task_id": str(task.id),
+            },
+        )
+        db.flush()
+        return relationship_projection(db, relationship)
+
+    data = run_idempotent_command(
+        db,
+        context,
+        command="relationship.create",
+        idempotency_key=idempotency_key,
+        payload=payload.model_dump(mode="json"),
+        operation=operation,
+    )
+    return envelope(request, data)
+
+
+@router.post("/relationships/{relationship_id}/assignments")
+def assign_staff(
+    relationship_id: UUID,
+    payload: StaffAssignmentCreate,
+    request: Request,
+    context: CurrentContext,
+    db: DatabaseSession,
+    idempotency_key: str = Header(alias="Idempotency-Key"),
+) -> dict[str, object]:
+    if not context.has_permission("relationship.manage"):
+        raise APIError(403, "PERMISSION_DENIED", "无权分配业务人员")
+    relationship = get_authorized_relationship(db, context, relationship_id)
+
+    def operation() -> dict[str, object]:
+        member = db.get(OrganizationMember, payload.internal_member_id)
+        if member is None or member.org_id != relationship.merchant_org_id:
+            raise not_found("内部成员")
+        if member.status != "ACTIVE":
+            raise conflict("只能分配有效内部成员")
+        existing = db.scalar(
+            select(StaffAssignment).where(
+                StaffAssignment.relationship_id == relationship.id,
+                StaffAssignment.internal_member_id == member.id,
+                StaffAssignment.duty == payload.duty,
+                StaffAssignment.status == StaffAssignmentStatus.ACTIVE,
+            )
+        )
+        if existing:
+            return {
+                "id": str(existing.id),
+                "relationship_id": str(existing.relationship_id),
+                "member_id": str(existing.internal_member_id),
+                "duty": existing.duty,
+            }
+        assignment = StaffAssignment(
+            relationship_id=relationship.id,
+            internal_member_id=member.id,
+            duty=payload.duty,
+            primary_flag=payload.primary,
+            status=StaffAssignmentStatus.ACTIVE,
+            effective_from=datetime.now(UTC),
+        )
+        db.add(assignment)
+        add_user_audit(
+            db,
+            context,
+            action="relationship.staff_assigned",
+            subject_type="relationship",
+            subject_id=str(relationship.id),
+            after={
+                "member_id": str(member.id),
+                "duty": payload.duty,
+                "primary": payload.primary,
+            },
+        )
+        db.flush()
+        return {
+            "id": str(assignment.id),
+            "relationship_id": str(assignment.relationship_id),
+            "member_id": str(assignment.internal_member_id),
+            "duty": assignment.duty,
+        }
+
+    data = run_idempotent_command(
+        db,
+        context,
+        command="relationship.assign_staff",
+        idempotency_key=idempotency_key,
+        payload={"relationship_id": str(relationship_id), **payload.model_dump(mode="json")},
+        operation=operation,
+    )
+    return envelope(request, data)

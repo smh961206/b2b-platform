@@ -1,0 +1,36 @@
+[project]
+name = "ai-b2b-desktop-agent"
+version = "0.1.0"
+description = "AI B2B Windows WeChat adapter and cloud transport"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "httpx>=0.27,<1"
+]
+
+[project.scripts]
+b2b-agent = "b2b_agent.cli:main"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3,<9",
+  "ruff>=0.8,<1"
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["b2b_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
