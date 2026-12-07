@@ -21,8 +21,36 @@ test("admin logs in and uses real organization, member, and WeChat pages", async
   await expect(page.getByText("Mock 隔离")).toBeVisible();
 
   await page.getByRole("menuitem", { name: "企业关系" }).click();
-  await expect(page.getByText("华材工业演示")).toBeVisible();
-  await expect(page.getByText("远航制造演示")).toBeVisible();
+  await expect(page.getByRole("table").getByText("华材工业演示")).toBeVisible();
+  await expect(page.getByRole("table").getByText("远航制造演示")).toBeVisible();
+
+  const newOrganizationName = `E2E合作企业-${Date.now()}`;
+  await page.getByRole("button", { name: "新建合作企业" }).click();
+  await page.getByLabel("企业简称").fill(newOrganizationName);
+  await page.getByLabel("法定名称").fill(`${newOrganizationName}有限公司`);
+  await page.getByRole("button", { name: "创建企业" }).click();
+  await expect(
+    page.getByText("合作企业已创建，可在“建立合作关系”时选择"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(`${newOrganizationName} · 待建立关系`),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "建立合作关系" }).click();
+  const partnerCombobox = page
+    .getByRole("dialog", { name: "建立合作关系" })
+    .getByRole("combobox", { name: "合作企业" });
+  await partnerCombobox.click();
+  await partnerCombobox.fill(newOrganizationName);
+  const newOrganizationOption = page
+    .locator(".ant-select-dropdown:visible .ant-select-item-option")
+    .filter({ hasText: newOrganizationName });
+  await expect(newOrganizationOption).toBeVisible();
+  await newOrganizationOption.click();
+  await page
+    .getByRole("dialog", { name: "建立合作关系" })
+    .getByRole("button", { name: "Close" })
+    .click();
 
   await page.getByRole("menuitem", { name: "成员与岗位" }).click();
   await expect(page.getByText("演示管理员")).toBeVisible();
@@ -32,14 +60,18 @@ test("admin logs in and uses real organization, member, and WeChat pages", async
   await page.getByLabel("联系人姓名").fill(contactName);
   await page.getByLabel("业务身份（可选）").fill("E2E 合成成员");
   await page.getByRole("button", { name: "创建联系人" }).click();
-  await expect(page.getByText("仅微信联系人已创建，可为其发起身份验证")).toBeVisible();
+  await expect(
+    page.getByText("仅微信联系人已创建，可为其发起身份验证"),
+  ).toBeVisible();
 
   const contactRow = page.getByRole("row", { name: new RegExp(contactName) });
   await contactRow.getByRole("button", { name: "绑定微信" }).click();
   await page.getByLabel("微信显示名").fill(`${contactName}-微信`);
   await page.getByLabel("稳定外部标识（有则填写）").fill(`wx-${contactName}`);
   await page.getByRole("button", { name: "生成一次性验证码" }).click();
-  const challengeText = await page.getByText(/一次性验证码：\d{6}/).textContent();
+  const challengeText = await page
+    .getByText(/一次性验证码：\d{6}/)
+    .textContent();
   const challengeCode = challengeText?.match(/\d{6}/)?.[0];
   expect(challengeCode).toHaveLength(6);
   await page.getByPlaceholder("输入 6 位验证码").fill(challengeCode!);

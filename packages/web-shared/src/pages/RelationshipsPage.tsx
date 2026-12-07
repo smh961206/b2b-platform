@@ -23,7 +23,7 @@ import type { Organization, Relationship } from "../types";
 
 interface OrganizationForm {
   name: string;
-  legal_name?: string;
+  legal_name: string;
 }
 
 interface RelationshipForm {
@@ -66,13 +66,11 @@ export function RelationshipsPage() {
         idempotencyKey("organization"),
         session.membershipId,
       ),
-    onSuccess: (organization) => {
-      message.success("合作企业已创建");
+    onSuccess: () => {
+      message.success("合作企业已创建，可在“建立合作关系”时选择");
       setOrganizationOpen(false);
       organizationForm.resetFields();
       void queryClient.invalidateQueries({ queryKey: ["organizations"] });
-      relationshipForm.setFieldValue("partner_org_id", organization.id);
-      setRelationshipOpen(true);
     },
     onError: (error) =>
       message.error(error instanceof ApiError ? error.message : "创建企业失败"),
@@ -240,6 +238,22 @@ export function RelationshipsPage() {
 
       <Card>{content}</Card>
 
+      {canManage && partnerOrganizations.length ? (
+        <Card size="small" title="已登记合作企业">
+          <Space wrap size={[8, 8]}>
+            {partnerOrganizations.map((organization) => (
+              <Tag
+                key={organization.id}
+                color={organization.is_relation_bound ? "success" : "warning"}
+              >
+                {organization.name} ·{" "}
+                {organization.is_relation_bound ? "已建立关系" : "待建立关系"}
+              </Tag>
+            ))}
+          </Space>
+        </Card>
+      ) : null}
+
       <Modal
         title="新建合作企业"
         open={organizationOpen}
@@ -261,8 +275,15 @@ export function RelationshipsPage() {
           >
             <Input placeholder="例如：华东材料演示" />
           </Form.Item>
-          <Form.Item name="legal_name" label="法定名称（可选）">
-            <Input placeholder="受控登记信息" />
+          <Form.Item
+            name="legal_name"
+            label="法定名称"
+            rules={[
+              { required: true, message: "请输入法定名称" },
+              { min: 2, max: 200 },
+            ]}
+          >
+            <Input placeholder="请输入营业执照上的法定名称" />
           </Form.Item>
         </Form>
       </Modal>
@@ -291,7 +312,9 @@ export function RelationshipsPage() {
               optionFilterProp="label"
               options={partnerOrganizations.map((organization) => ({
                 value: organization.id,
-                label: organization.name,
+                label: `${organization.name} · ${
+                  organization.is_relation_bound ? "已建立关系" : "待建立关系"
+                }`,
               }))}
               placeholder="选择已登记的外部企业"
             />

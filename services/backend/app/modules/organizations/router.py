@@ -50,6 +50,8 @@ def dashboard(request: Request, context: CurrentContext, db: DatabaseSession) ->
 def list_organizations(
     request: Request, context: CurrentContext, db: DatabaseSession
 ) -> dict[str, object]:
+    relationships = authorized_relationships(db, context)
+    bound_partner_ids = {relationship.partner_org_id for relationship in relationships}
     data: list[dict[str, object]] = [
         {
             "id": str(context.organization.id),
@@ -58,22 +60,43 @@ def list_organizations(
             "org_type": context.organization.org_type.value,
             "status": context.organization.status.value,
             "is_self": True,
+            "is_relation_bound": False,
         }
     ]
-    relationships = authorized_relationships(db, context)
-    for partner_id in dict.fromkeys(relationship.partner_org_id for relationship in relationships):
-        partner = db.get(Organization, partner_id)
-        if partner:
-            data.append(
-                {
-                    "id": str(partner.id),
-                    "name": partner.name,
-                    "legal_name": partner.legal_name,
-                    "org_type": partner.org_type.value,
-                    "status": partner.status.value,
-                    "is_self": False,
-                }
+
+    if context.organization.org_type == OrganizationType.MERCHANT and context.has_permission(
+        "relationship.manage"
+    ):
+        partner_organizations = list(
+            db.scalars(
+                select(Organization)
+                .where(
+                    Organization.org_type == OrganizationType.PARTNER,
+                    Organization.status == "ACTIVE",
+                )
+                .order_by(Organization.name.asc())
             )
+        )
+    else:
+        partner_organizations = [
+            partner
+            for partner_id in bound_partner_ids
+            if (partner := db.get(Organization, partner_id)) is not None
+        ]
+        partner_organizations.sort(key=lambda organization: organization.name)
+
+    for partner in partner_organizations:
+        data.append(
+            {
+                "id": str(partner.id),
+                "name": partner.name,
+                "legal_name": partner.legal_name,
+                "org_type": partner.org_type.value,
+                "status": partner.status.value,
+                "is_self": False,
+                "is_relation_bound": partner.id in bound_partner_ids,
+            }
+        )
     return envelope(request, data)
 
 
@@ -100,7 +123,7 @@ def create_organization(
             raise conflict("同名合作企业已存在")
         organization = Organization(
             name=payload.name.strip(),
-            legal_name=payload.legal_name.strip() if payload.legal_name else None,
+            legal_name=payload.legal_name.strip(),
             registration_ref=payload.registration_ref,
             org_type=OrganizationType.PARTNER,
         )
@@ -114,6 +137,7 @@ def create_organization(
             subject_id=str(organization.id),
             after={
                 "name": organization.name,
+                "legal_name": organization.legal_name,
                 "org_type": organization.org_type.value,
             },
         )
@@ -121,8 +145,11 @@ def create_organization(
         return {
             "id": str(organization.id),
             "name": organization.name,
+            "legal_name": organization.legal_name,
             "org_type": organization.org_type.value,
-            "code": organization.legal_name,
+            "status": organization.status.value,
+            "is_self": False,
+            "is_relation_bound": False,
         }
 
     data = run_idempotent_command(

@@ -60,7 +60,7 @@ def test_external_user_relationship_and_member_isolation(client: TestClient, log
 
     forbidden_org = client.post(
         f"{API}/organizations",
-        json={"name": "越权企业"},
+        json={"name": "越权企业", "legal_name": "越权企业有限公司"},
         headers={**supplier_headers, "Idempotency-Key": f"forbidden-{uuid4()}"},
     )
     assert forbidden_org.status_code == 403

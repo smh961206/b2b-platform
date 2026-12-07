@@ -17,7 +17,10 @@ def test_idempotent_organization_and_dual_role_relationships(
 ) -> None:
     headers = login_headers()
     suffix = uuid4().hex[:8]
-    organization_body = {"name": f"双角色合成企业-{suffix}"}
+    organization_body = {
+        "name": f"双角色合成企业-{suffix}",
+        "legal_name": f"双角色合成企业（{suffix}）有限公司",
+    }
     idempotency_key = f"create-org-{suffix}"
 
     first = client.post(
@@ -34,10 +37,23 @@ def test_idempotent_organization_and_dual_role_relationships(
     assert second.status_code == 200
     assert second.json()["data"]["id"] == first.json()["data"]["id"]
 
+    organizations_before_relationship = client.get(f"{API}/organizations", headers=headers).json()[
+        "data"
+    ]
+    created_organization = next(
+        item
+        for item in organizations_before_relationship
+        if item["id"] == first.json()["data"]["id"]
+    )
+    assert created_organization["is_relation_bound"] is False
+
     conflict = client.post(
         f"{API}/organizations",
         headers={**headers, "Idempotency-Key": idempotency_key},
-        json={"name": f"不同参数-{suffix}"},
+        json={
+            "name": f"不同参数-{suffix}",
+            "legal_name": f"不同参数（{suffix}）有限公司",
+        },
     )
     assert conflict.status_code == 409
     assert conflict.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
@@ -105,7 +121,10 @@ def test_outbox_and_inbox_dispatch_are_idempotent(client: TestClient, login_head
     organization = client.post(
         f"{API}/organizations",
         headers={**headers, "Idempotency-Key": f"worker-org-{suffix}"},
-        json={"name": f"事件合成企业-{suffix}"},
+        json={
+            "name": f"事件合成企业-{suffix}",
+            "legal_name": f"事件合成企业（{suffix}）有限公司",
+        },
     )
     assert organization.status_code == 200
     relationship = client.post(

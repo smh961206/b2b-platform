@@ -42,6 +42,7 @@ export interface Organization {
   org_type: string;
   status: string;
   is_self: boolean;
+  is_relation_bound: boolean;
 }
 
 export interface Relationship {
