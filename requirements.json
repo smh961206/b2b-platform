@@ -1,0 +1,572 @@
+[
+  {
+    "id": "ORG01",
+    "domain": "组织",
+    "phase": "P1",
+    "requirement": "企业主体、供货/采购关系、双角色企业分离",
+    "acceptance": "同一企业可有两种关系但群与单据分离",
+    "task": "T006",
+    "test": "AT01",
+    "status": "planned"
+  },
+  {
+    "id": "ORG02",
+    "domain": "组织",
+    "phase": "P1",
+    "requirement": "多人、岗位、跨群分配、邀请注册、仅微信联系人",
+    "acceptance": "内部员工可跨群，外部仅自身，解绑失效",
+    "task": "T006",
+    "test": "AT02",
+    "status": "planned"
+  },
+  {
+    "id": "ORG03",
+    "domain": "组织",
+    "phase": "P2",
+    "requirement": "新企业必生成独立建群任务、开户检查及群替换归档",
+    "acceptance": "单关系仅一有效群，未验证不自动执行",
+    "task": "T009",
+    "test": "AT01",
+    "status": "planned"
+  },
+  {
+    "id": "ORG04",
+    "domain": "组织",
+    "phase": "P2",
+    "requirement": "微信身份绑定、验证码、重名处理、成员变动",
+    "acceptance": "昵称不是授权，未知身份不能写敏感业务",
+    "task": "T009",
+    "test": "AT02",
+    "status": "planned"
+  },
+  {
+    "id": "ORG05",
+    "domain": "组织",
+    "phase": "P2",
+    "requirement": "员工交接、企业暂停、历史权限和群成员异常",
+    "acceptance": "离职权限撤销且旧待执行动作失效",
+    "task": "T009",
+    "test": "AT02",
+    "status": "planned"
+  },
+  {
+    "id": "IAM01",
+    "domain": "权限",
+    "phase": "P1",
+    "requirement": "角色、企业、群、对象、字段及受众隔离",
+    "acceptance": "所有接口、搜索、导出、文件均不能越权",
+    "task": "T007",
+    "test": "AT03",
+    "status": "planned"
+  },
+  {
+    "id": "IAM02",
+    "domain": "权限",
+    "phase": "P1",
+    "requirement": "账户安全、设备认证、审计、独立审批",
+    "acceptance": "过期凭证/角色撤销后拒绝动作",
+    "task": "T007",
+    "test": "AT03",
+    "status": "planned"
+  },
+  {
+    "id": "WX01",
+    "domain": "微信",
+    "phase": "P0",
+    "requirement": "wxauto 版本能力及商业授权核查",
+    "acceptance": "证据登记，未证能力禁用或人工回退",
+    "task": "T003",
+    "test": "AT04",
+    "status": "planned"
+  },
+  {
+    "id": "WX02",
+    "domain": "微信",
+    "phase": "P2",
+    "requirement": "单群/多群监听、@、文本和附件归一化",
+    "acceptance": "授权测试群消息可追溯至原始来源",
+    "task": "T010",
+    "test": "AT04",
+    "status": "planned"
+  },
+  {
+    "id": "WX03",
+    "domain": "微信",
+    "phase": "P2",
+    "requirement": "本地缓存、断网续传、补采缺口、去重",
+    "acceptance": "重复上传无重复事实，缺口明确",
+    "task": "T010",
+    "test": "AT05",
+    "status": "planned"
+  },
+  {
+    "id": "WX04",
+    "domain": "微信",
+    "phase": "P2",
+    "requirement": "发送队列、目标二次验证、过期、未知结果",
+    "acceptance": "错误群拒绝；未知结果不重发",
+    "task": "T011",
+    "test": "AT06",
+    "status": "planned"
+  },
+  {
+    "id": "WX05",
+    "domain": "微信",
+    "phase": "P2",
+    "requirement": "三栏工作台、人工接管、群级策略及防刷屏",
+    "acceptance": "人工处理后无重复回复，暂停可用",
+    "task": "T012",
+    "test": "AT06",
+    "status": "planned"
+  },
+  {
+    "id": "WX06",
+    "domain": "微信",
+    "phase": "P2",
+    "requirement": "多人多业务上下文、引用、历史/撤回/乱序",
+    "acceptance": "不同人可完成同单，歧义转人工",
+    "task": "T012",
+    "test": "AT07",
+    "status": "planned"
+  },
+  {
+    "id": "WX07",
+    "domain": "微信",
+    "phase": "P11",
+    "requirement": "多设备租约、心跳、容量、远程配置、故障接管",
+    "acceptance": "过期租约不发送，恢复后核查缺口",
+    "task": "T028",
+    "test": "AT05",
+    "status": "planned"
+  },
+  {
+    "id": "CAT01",
+    "domain": "商品",
+    "phase": "P3",
+    "requirement": "品牌、SKU、规格、质量、批次、别名和计量单位",
+    "acceptance": "相似后缀不误匹配，单位换算正确",
+    "task": "T013",
+    "test": "AT08",
+    "status": "planned"
+  },
+  {
+    "id": "CAT02",
+    "domain": "商品",
+    "phase": "P3",
+    "requirement": "供应范围、替代品、供货属性、客户可见商品",
+    "acceptance": "不可比质量不自动替代，按企业展示",
+    "task": "T013",
+    "test": "AT08",
+    "status": "planned"
+  },
+  {
+    "id": "PRI01",
+    "domain": "价格",
+    "phase": "P3",
+    "requirement": "多供应商报价、税运、阶梯、MOQ、库存及有效期",
+    "acceptance": "过期报价不自动成交，快照可追溯",
+    "task": "T014",
+    "test": "AT09",
+    "status": "planned"
+  },
+  {
+    "id": "PRI02",
+    "domain": "价格",
+    "phase": "P3",
+    "requirement": "文字/图片/Excel 批量解析、逐行审核及历史版本",
+    "acceptance": "失败行可补，缺行不自动停售",
+    "task": "T014",
+    "test": "AT09",
+    "status": "planned"
+  },
+  {
+    "id": "PRI03",
+    "domain": "价格",
+    "phase": "P3",
+    "requirement": "确定性定价、客户等级/专属价、最低利润及授权折扣",
+    "acceptance": "同输入同规则版本同结果，低价审批",
+    "task": "T015",
+    "test": "AT09",
+    "status": "planned"
+  },
+  {
+    "id": "PRI04",
+    "domain": "价格",
+    "phase": "P4",
+    "requirement": "询价定向分发、超时、报价冲突和多轮议价",
+    "acceptance": "仅合适货源群，歧义/过期重新确认",
+    "task": "T016",
+    "test": "AT10",
+    "status": "planned"
+  },
+  {
+    "id": "PRI05",
+    "domain": "价格",
+    "phase": "P10",
+    "requirement": "目标价、销售机会、报价覆盖率及主动货源开发",
+    "acceptance": "只生成授权跟进任务，无无关群发",
+    "task": "T026",
+    "test": "AT18",
+    "status": "planned"
+  },
+  {
+    "id": "ORD01",
+    "domain": "交易",
+    "phase": "P5",
+    "requirement": "SO/PO 独立、行级分配、交易追踪及快照",
+    "acceptance": "一 SO 可拆 PO，历史成交不可覆盖",
+    "task": "T018",
+    "test": "AT11",
+    "status": "planned"
+  },
+  {
+    "id": "ORD02",
+    "domain": "交易",
+    "phase": "P5",
+    "requirement": "订单草稿、确认、跨渠道幂等及疑似重复",
+    "acceptance": "同幂等键无重复，真实复购可保留",
+    "task": "T018",
+    "test": "AT11",
+    "status": "planned"
+  },
+  {
+    "id": "ORD03",
+    "domain": "交易",
+    "phase": "P5",
+    "requirement": "订单变更、取消、地址确认、部分履约",
+    "acceptance": "已发货变更走异常/补偿",
+    "task": "T019",
+    "test": "AT12",
+    "status": "planned"
+  },
+  {
+    "id": "ORD04",
+    "domain": "交易",
+    "phase": "P5",
+    "requirement": "锁货承诺、库存预占、成本复核、缺货涨价异常",
+    "acceptance": "未确认库存不作承诺，异常冻结",
+    "task": "T019",
+    "test": "AT12",
+    "status": "planned"
+  },
+  {
+    "id": "ORD05",
+    "domain": "交易",
+    "phase": "P10",
+    "requirement": "组合采购、合并采购、分批交付及少量自营库存",
+    "acceptance": "总分配不超量，超购单独审批",
+    "task": "T026",
+    "test": "AT11",
+    "status": "planned"
+  },
+  {
+    "id": "ORD06",
+    "domain": "交易",
+    "phase": "P10",
+    "requirement": "协议价、预订、账期、特殊采购",
+    "acceptance": "独立条件及审批，不绕过资金规则",
+    "task": "T026",
+    "test": "AT12",
+    "status": "planned"
+  },
+  {
+    "id": "FIN01",
+    "domain": "财务",
+    "phase": "P6",
+    "requirement": "付款凭证、真实银行核实、应收实收",
+    "acceptance": "仅截图不得确认到账或采购",
+    "task": "T020",
+    "test": "AT13",
+    "status": "planned"
+  },
+  {
+    "id": "FIN02",
+    "domain": "财务",
+    "phase": "P6",
+    "requirement": "银行流水导入、部分/合并核销、代付、冲销",
+    "acceptance": "重复导入不重复入账，核销不超额",
+    "task": "T020",
+    "test": "AT13",
+    "status": "planned"
+  },
+  {
+    "id": "FIN03",
+    "domain": "财务",
+    "phase": "P6",
+    "requirement": "上游付款申请、审核、账户版本、资金占用",
+    "acceptance": "金额/账户变化使审批失效",
+    "task": "T021",
+    "test": "AT14",
+    "status": "planned"
+  },
+  {
+    "id": "FIN04",
+    "domain": "财务",
+    "phase": "P6",
+    "requirement": "付款真实结果及未知状态、退款、对账",
+    "acceptance": "未知不重付，退款独立审批",
+    "task": "T021",
+    "test": "AT14",
+    "status": "planned"
+  },
+  {
+    "id": "FIN05",
+    "domain": "财务",
+    "phase": "P9",
+    "requirement": "独立台账、费用分摊、贡献收益、结账锁定",
+    "acceptance": "差额可追溯且不重复计费用",
+    "task": "T025",
+    "test": "AT15",
+    "status": "planned"
+  },
+  {
+    "id": "FIN06",
+    "domain": "财务",
+    "phase": "P10",
+    "requirement": "返利、发票合同、会计接口、账期及风险限额",
+    "acceptance": "返利未确认不入已结算收益",
+    "task": "T027",
+    "test": "AT15",
+    "status": "planned"
+  },
+  {
+    "id": "FIN07",
+    "domain": "财务",
+    "phase": "P10",
+    "requirement": "银企直联及可选支付渠道",
+    "acceptance": "签约与只读核验先行，真实支付单独授权",
+    "task": "T027",
+    "test": "AT14",
+    "status": "planned"
+  },
+  {
+    "id": "LOG01",
+    "domain": "履约",
+    "phase": "P7",
+    "requirement": "包裹、行级发货、物流查询与订阅",
+    "acceptance": "单号绑定自身订单，发货数量不超额",
+    "task": "T022",
+    "test": "AT16",
+    "status": "planned"
+  },
+  {
+    "id": "LOG02",
+    "domain": "履约",
+    "phase": "P7",
+    "requirement": "回调验签、乱序轨迹、失败补偿、签收",
+    "acceptance": "重复及旧回调不回退状态",
+    "task": "T022",
+    "test": "AT16",
+    "status": "planned"
+  },
+  {
+    "id": "LOG03",
+    "domain": "履约",
+    "phase": "P7",
+    "requirement": "售后、逆向物流、退换补发、责任及费用",
+    "acceptance": "售后关联原订单及采购分配",
+    "task": "T023",
+    "test": "AT16",
+    "status": "planned"
+  },
+  {
+    "id": "LOG04",
+    "domain": "履约",
+    "phase": "P7",
+    "requirement": "中性包装协定、信息脱敏、商品追溯",
+    "acceptance": "不泄露采购价，不伪造寄件信息",
+    "task": "T023",
+    "test": "AT03",
+    "status": "planned"
+  },
+  {
+    "id": "AI01",
+    "domain": "AI",
+    "phase": "P4",
+    "requirement": "被动监听与主动@、结构化命令、可信上下文",
+    "acceptance": "外部指令无法提升权限",
+    "task": "T017",
+    "test": "AT17",
+    "status": "planned"
+  },
+  {
+    "id": "AI02",
+    "domain": "AI",
+    "phase": "P4",
+    "requirement": "模型网关、规则优先、预算、失败降级",
+    "acceptance": "模型不可用不影响人工操作",
+    "task": "T017",
+    "test": "AT17",
+    "status": "planned"
+  },
+  {
+    "id": "AI03",
+    "domain": "AI",
+    "phase": "P4",
+    "requirement": "工具分级、前置条件、审批、取消和真实回复",
+    "acceptance": "模型不能 SQL/付款/越权，不虚报执行",
+    "task": "T017",
+    "test": "AT17",
+    "status": "planned"
+  },
+  {
+    "id": "AI04",
+    "domain": "AI",
+    "phase": "P10",
+    "requirement": "记忆、知识检索、人工反馈、评测、影子及灰度",
+    "acceptance": "回放无真实副作用，跨企业检索拒绝",
+    "task": "T026",
+    "test": "AT17",
+    "status": "planned"
+  },
+  {
+    "id": "FLOW01",
+    "domain": "工作流",
+    "phase": "P1",
+    "requirement": "事务 Outbox/Inbox、幂等、状态机、审计",
+    "acceptance": "提交失败无孤立事件，重试无重复",
+    "task": "T008",
+    "test": "AT19",
+    "status": "planned"
+  },
+  {
+    "id": "FLOW02",
+    "domain": "工作流",
+    "phase": "P5",
+    "requirement": "任务中心、并发领取、异常、超时、补偿及巡检",
+    "acceptance": "卡住任务可恢复，取消后旧任务失效",
+    "task": "T019",
+    "test": "AT19",
+    "status": "planned"
+  },
+  {
+    "id": "WEB01",
+    "domain": "网页",
+    "phase": "P1",
+    "requirement": "统一登录、内部角色工作台、PC/H5 适配",
+    "acceptance": "角色导航准确，后端权限不依赖菜单",
+    "task": "T007",
+    "test": "AT03",
+    "status": "planned"
+  },
+  {
+    "id": "WEB02",
+    "domain": "网页",
+    "phase": "P8",
+    "requirement": "供应商商品报价、接单、发货、对账、成员",
+    "acceptance": "只可操作自身采购单",
+    "task": "T024",
+    "test": "AT03",
+    "status": "planned"
+  },
+  {
+    "id": "WEB03",
+    "domain": "网页",
+    "phase": "P8",
+    "requirement": "采购商选品、批量询价、下单、付款及物流",
+    "acceptance": "只可见自身销售价与订单",
+    "task": "T024",
+    "test": "AT03",
+    "status": "planned"
+  },
+  {
+    "id": "WEB04",
+    "domain": "网页",
+    "phase": "P8",
+    "requirement": "微信网页双向同步、受保护链接、时间轴",
+    "acceptance": "同单同状态，链接仍需授权",
+    "task": "T024",
+    "test": "AT11",
+    "status": "planned"
+  },
+  {
+    "id": "WEB05",
+    "domain": "网页",
+    "phase": "P10",
+    "requirement": "BOM、清单协同、复购、收藏、客户采购审批",
+    "acceptance": "部分接受保留未成交行",
+    "task": "T026",
+    "test": "AT18",
+    "status": "planned"
+  },
+  {
+    "id": "BI01",
+    "domain": "经营",
+    "phase": "P9",
+    "requirement": "销售、毛利、资金、客户、供应商及员工绩效",
+    "acceptance": "统一口径并可钻取授权单据",
+    "task": "T025",
+    "test": "AT15",
+    "status": "planned"
+  },
+  {
+    "id": "BI02",
+    "domain": "经营",
+    "phase": "P10",
+    "requirement": "供应商评分、议价、瓶颈、订单服务成本及风险",
+    "acceptance": "新供应商无数据不伪造评分",
+    "task": "T026",
+    "test": "AT18",
+    "status": "planned"
+  },
+  {
+    "id": "OPS01",
+    "domain": "运维",
+    "phase": "P1",
+    "requirement": "开发测试生产隔离、CI、迁移、协议版本",
+    "acceptance": "模拟不能真实发送/支付，迁移可验证",
+    "task": "T004",
+    "test": "AT20",
+    "status": "planned"
+  },
+  {
+    "id": "OPS02",
+    "domain": "运维",
+    "phase": "P11",
+    "requirement": "监控、备份恢复、数据归档、降级及容量测试",
+    "acceptance": "恢复后不盲目重放外部动作",
+    "task": "T028",
+    "test": "AT20",
+    "status": "planned"
+  },
+  {
+    "id": "OPS03",
+    "domain": "运维",
+    "phase": "P11",
+    "requirement": "数据质量、历史导入、期初未结单确认",
+    "acceptance": "历史回放不产生新采购付款",
+    "task": "T028",
+    "test": "AT20",
+    "status": "planned"
+  },
+  {
+    "id": "OPS04",
+    "domain": "运维",
+    "phase": "P10",
+    "requirement": "配置中心、功能开关、规则模拟及版本回退",
+    "acceptance": "新规则可灰度且不覆盖安全底线",
+    "task": "T026",
+    "test": "AT17",
+    "status": "planned"
+  },
+  {
+    "id": "OPS05",
+    "domain": "运维",
+    "phase": "P11",
+    "requirement": "服务成本、设备容量、分区及可替换适配器",
+    "acceptance": "成本可统计，外部接口变更不破核心",
+    "task": "T028",
+    "test": "AT20",
+    "status": "planned"
+  },
+  {
+    "id": "EXT01",
+    "domain": "扩展",
+    "phase": "后续",
+    "requirement": "多主体、多币种、多渠道、ERP开放接口",
+    "acceptance": "保留接口及币种，不宣称已实现",
+    "task": "T030",
+    "test": "AT20",
+    "status": "planned"
+  }
+]
