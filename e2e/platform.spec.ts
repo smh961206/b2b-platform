@@ -24,6 +24,7 @@ test("admin logs in and uses real organization, member, and WeChat pages", async
   await expect(page.getByRole("table").getByText("华材工业演示")).toBeVisible();
   await expect(page.getByRole("table").getByText("远航制造演示")).toBeVisible();
   await expect(page.getByText("已登记合作企业")).toHaveCount(0);
+  await expect(page.getByText("待处理企业档案")).toHaveCount(0);
 
   const newOrganizationName = `E2E合作企业-${Date.now()}`;
   await page.getByRole("button", { name: "新增合作企业" }).click();
