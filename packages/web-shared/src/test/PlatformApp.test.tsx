@@ -12,4 +12,3 @@ describe("PlatformApp", () => {
     expect(screen.getByLabelText("系统加载中")).toBeTruthy();
   });
 });
-

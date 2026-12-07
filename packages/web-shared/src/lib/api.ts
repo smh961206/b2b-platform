@@ -25,9 +25,14 @@ export class ApiError extends Error {
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
   idempotencyKey?: string;
+  membershipId?: string | null;
+  extraHeaders?: Record<string, string>;
 };
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
   if (options.body !== undefined) {
@@ -35,6 +40,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
   if (options.idempotencyKey) {
     headers.set("Idempotency-Key", options.idempotencyKey);
+  }
+  if (options.membershipId) {
+    headers.set("X-Membership-Id", options.membershipId);
+  }
+  for (const [key, value] of Object.entries(options.extraHeaders ?? {})) {
+    headers.set(key, value);
   }
 
   const response = await fetch(`${API_BASE}${path}`, {
@@ -46,7 +57,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   const requestId = response.headers.get("X-Request-ID") ?? undefined;
   const contentType = response.headers.get("content-type") ?? "";
-  const data = contentType.includes("application/json") ? await response.json() : null;
+  const data = contentType.includes("application/json")
+    ? await response.json()
+    : null;
 
   if (!response.ok) {
     const error = data?.error;
@@ -58,14 +71,60 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       data?.request_id ?? requestId,
     );
   }
+  if (
+    data &&
+    typeof data === "object" &&
+    "request_id" in data &&
+    "data" in data
+  ) {
+    return data.data as T;
+  }
   return data as T;
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
-    request<T>(path, { method: "POST", body, idempotencyKey }),
-  patch: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
-    request<T>(path, { method: "PATCH", body, idempotencyKey }),
+  get: <T>(path: string, options: { membershipId?: string | null } = {}) =>
+    request<T>(path, options),
+  post: <T>(
+    path: string,
+    body?: unknown,
+    idempotencyKey?: string,
+    membershipId?: string | null,
+  ) =>
+    request<T>(path, {
+      method: "POST",
+      body,
+      idempotencyKey,
+      membershipId,
+    }),
+  patch: <T>(
+    path: string,
+    body?: unknown,
+    idempotencyKey?: string,
+    membershipId?: string | null,
+  ) =>
+    request<T>(path, {
+      method: "PATCH",
+      body,
+      idempotencyKey,
+      membershipId,
+    }),
+  postWithHeaders: <T>(
+    path: string,
+    body: unknown,
+    extraHeaders: Record<string, string>,
+    idempotencyKeyValue?: string,
+    membershipId?: string | null,
+  ) =>
+    request<T>(path, {
+      method: "POST",
+      body,
+      idempotencyKey: idempotencyKeyValue,
+      membershipId,
+      extraHeaders,
+    }),
 };
 
+export function idempotencyKey(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}

@@ -13,13 +13,15 @@
     "dev:customer": "pnpm --filter @b2b/customer-web dev",
     "lint": "pnpm --recursive --if-present lint",
     "test": "pnpm --recursive --if-present test",
+    "test:e2e": "playwright test",
+    "test:e2e:compose": "playwright test --config playwright.compose.config.ts",
     "typecheck": "pnpm --recursive --if-present typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "prettier": "3.7.4",
     "typescript": "5.9.3"
   }
 }
-
