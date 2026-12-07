@@ -25,13 +25,14 @@ from app.domain.organizations.models import (
     StaffAssignment,
 )
 from app.modules.organizations.schemas import (
-    OrganizationCreate,
+    PartnerRelationshipCreate,
     RelationshipCreate,
     StaffAssignmentCreate,
 )
 from app.modules.organizations.service import (
     create_group_provisioning_task,
     dashboard_counts,
+    generate_relationship_code,
     relationship_projection,
     validate_org_admin,
 )
@@ -52,6 +53,9 @@ def list_organizations(
 ) -> dict[str, object]:
     relationships = authorized_relationships(db, context)
     bound_partner_ids = {relationship.partner_org_id for relationship in relationships}
+    relationship_by_partner = {
+        relationship.partner_org_id: relationship for relationship in relationships
+    }
     data: list[dict[str, object]] = [
         {
             "id": str(context.organization.id),
@@ -61,6 +65,8 @@ def list_organizations(
             "status": context.organization.status.value,
             "is_self": True,
             "is_relation_bound": False,
+            "relationship_direction": None,
+            "relationship_code": None,
         }
     ]
 
@@ -95,14 +101,24 @@ def list_organizations(
                 "status": partner.status.value,
                 "is_self": False,
                 "is_relation_bound": partner.id in bound_partner_ids,
+                "relationship_direction": (
+                    relationship_by_partner[partner.id].direction.value
+                    if partner.id in relationship_by_partner
+                    else None
+                ),
+                "relationship_code": (
+                    relationship_by_partner[partner.id].code
+                    if partner.id in relationship_by_partner
+                    else None
+                ),
             }
         )
     return envelope(request, data)
 
 
-@router.post("/organizations")
-def create_organization(
-    payload: OrganizationCreate,
+@router.post("/partner-relationships")
+def create_partner_relationship(
+    payload: PartnerRelationshipCreate,
     request: Request,
     context: CurrentContext,
     db: DatabaseSession,
@@ -110,52 +126,63 @@ def create_organization(
 ) -> dict[str, object]:
     validate_org_admin(context)
     if context.organization.org_type != OrganizationType.MERCHANT:
-        raise APIError(403, "PERMISSION_DENIED", "外部企业不能创建交易主体")
+        raise APIError(403, "PERMISSION_DENIED", "外部企业不能创建合作关系")
+    try:
+        direction = RelationshipDirection(payload.direction)
+    except ValueError:
+        raise APIError(422, "INVALID_DIRECTION", "合作方向必须是 SUPPLIER 或 CUSTOMER") from None
 
     def operation() -> dict[str, object]:
-        duplicate = db.scalar(
+        duplicate_organization = db.scalar(
             select(Organization).where(
                 Organization.name == payload.name.strip(),
                 Organization.org_type == OrganizationType.PARTNER,
             )
         )
-        if duplicate:
-            raise conflict("同名合作企业已存在")
-        organization = Organization(
+        if duplicate_organization:
+            raise conflict("同名合作企业已存在；一个企业只能绑定一种合作身份")
+
+        partner = Organization(
             name=payload.name.strip(),
             legal_name=payload.legal_name.strip(),
             registration_ref=payload.registration_ref,
             org_type=OrganizationType.PARTNER,
         )
-        db.add(organization)
+        db.add(partner)
         db.flush()
+
+        relationship = BusinessRelationship(
+            merchant_org_id=context.organization.id,
+            partner_org_id=partner.id,
+            direction=direction,
+            status=RelationshipStatus.ACTIVE,
+            code=generate_relationship_code(direction),
+        )
+        db.add(relationship)
+        db.flush()
+        task = create_group_provisioning_task(db, context, relationship=relationship)
         add_user_audit(
             db,
             context,
-            action="organization.created",
-            subject_type="organization",
-            subject_id=str(organization.id),
+            action="partner_relationship.created",
+            subject_type="relationship",
+            subject_id=str(relationship.id),
             after={
-                "name": organization.name,
-                "legal_name": organization.legal_name,
-                "org_type": organization.org_type.value,
+                "partner_org_id": str(partner.id),
+                "partner_name": partner.name,
+                "partner_legal_name": partner.legal_name,
+                "direction": direction.value,
+                "relationship_code": relationship.code,
+                "provisioning_task_id": str(task.id),
             },
         )
         db.flush()
-        return {
-            "id": str(organization.id),
-            "name": organization.name,
-            "legal_name": organization.legal_name,
-            "org_type": organization.org_type.value,
-            "status": organization.status.value,
-            "is_self": False,
-            "is_relation_bound": False,
-        }
+        return relationship_projection(db, relationship)
 
     data = run_idempotent_command(
         db,
         context,
-        command="organization.create",
+        command="partner_relationship.create",
         idempotency_key=idempotency_key,
         payload=payload.model_dump(mode="json"),
         operation=operation,
@@ -197,17 +224,17 @@ def create_relationship(
             select(BusinessRelationship).where(
                 BusinessRelationship.merchant_org_id == context.organization.id,
                 BusinessRelationship.partner_org_id == partner.id,
-                BusinessRelationship.direction == direction,
+                BusinessRelationship.status != RelationshipStatus.ARCHIVED,
             )
         )
         if existing:
-            raise conflict("该企业在此方向已有合作关系")
+            raise conflict("该企业已绑定合作身份，不能重复建立关系")
         relationship = BusinessRelationship(
             merchant_org_id=context.organization.id,
             partner_org_id=partner.id,
             direction=direction,
             status=RelationshipStatus.ACTIVE,
-            code=payload.code,
+            code=generate_relationship_code(direction),
         )
         db.add(relationship)
         db.flush()

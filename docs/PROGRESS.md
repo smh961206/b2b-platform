@@ -11,7 +11,7 @@ P1 证明的是组织、权限、微信绑定/群基座、事务事件、Mock �
 | 文档与范围审计 | 完成 | 根规范、README、requirements.json、全部 docs 已读取；P1_ENGINEERING_AUDIT 记录冲突与边界 |
 | Monorepo | 完成 | pnpm workspace、三个 React Web、共享包、两个 Python 包、CI、锁文件 |
 | SQLAlchemy/Alembic | 完成 | PostgreSQL 迁移 `e46c99f410aa`；28 张表；SQLite upgrade/downgrade；PostgreSQL partial unique index 校验 |
-| 组织/关系/成员 | 完成 | 企业、供货/采购双关系、邀请注册、仅微信联系人、成员停用与旧会话撤销 |
+| 组织/关系/成员 | 完成 | 企业档案与单一供货/采购身份原子创建、自动关系编号、邀请注册、仅微信联系人、成员停用与旧会话撤销 |
 | IAM | 完成 P1 范围 | Argon2、签名令牌 + 数据库会话、撤销、登录限流、角色权限、群/对象数据范围 |
 | 微信基础 | Mock 完成 | 一次性绑定/解绑、群唯一活跃、证据登记、激活清单、成员映射、设备登记 |
 | Agent 协议 | Mock 完成 | 心跳、批量消息、逐条 ACK、设备密钥、任务租约、UNKNOWN 不重试、v1 JSON Schema |
@@ -50,6 +50,7 @@ P1 证明的是组织、权限、微信绑定/群基座、事务事件、Mock �
 - 测试发现 UUID 外键传入字符串和权限错误码不一致，已修复并由测试回归。
 - Redis 连通脚本最初未启用响应解码，属测试脚本问题，应用 `redis_client()` 已使用 `decode_responses=True`。
 - 用户验收发现新建企业后无法在关系弹窗选择：根因是企业列表只返回已有关系方。已改为内部管理员可查询所有已登记 PARTNER 企业，并标记已建立/待建立关系；企业简称、法定名称均强制必填，创建成功后不再自动进入关系流程。
+- 用户进一步确认合作企业只能绑定一种身份且两步操作合并：改为 `POST /partner-relationships` 事务同时创建企业、关系、审计和建群任务；关系编号由后端生成 `SUP/CUS-YYYYMMDD-XXXXXX`，数据库增加当前 partner 部分唯一索引。
 
 ## 4. 未完成与阻塞
 

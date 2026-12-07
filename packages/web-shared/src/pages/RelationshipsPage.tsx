@@ -1,4 +1,4 @@
-import { PlusOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   App,
@@ -21,15 +21,10 @@ import { api, ApiError, idempotencyKey } from "../lib/api";
 import { useSession } from "../session";
 import type { Organization, Relationship } from "../types";
 
-interface OrganizationForm {
+interface PartnerForm {
   name: string;
   legal_name: string;
-}
-
-interface RelationshipForm {
-  partner_org_id: string;
   direction: "SUPPLIER" | "CUSTOMER";
-  code: string;
 }
 
 export function RelationshipsPage() {
@@ -37,10 +32,8 @@ export function RelationshipsPage() {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const screens = Grid.useBreakpoint();
-  const [organizationOpen, setOrganizationOpen] = useState(false);
-  const [relationshipOpen, setRelationshipOpen] = useState(false);
-  const [organizationForm] = Form.useForm<OrganizationForm>();
-  const [relationshipForm] = Form.useForm<RelationshipForm>();
+  const [partnerOpen, setPartnerOpen] = useState(false);
+  const [partnerForm] = Form.useForm<PartnerForm>();
   const canManage = session.hasPermission("relationship.manage");
 
   const organizationsQuery = useQuery({
@@ -58,41 +51,28 @@ export function RelationshipsPage() {
       }),
   });
 
-  const createOrganization = useMutation({
-    mutationFn: (values: OrganizationForm) =>
-      api.post<Organization>(
-        "/organizations",
-        values,
-        idempotencyKey("organization"),
-        session.membershipId,
-      ),
-    onSuccess: () => {
-      message.success("合作企业已创建，可在“建立合作关系”时选择");
-      setOrganizationOpen(false);
-      organizationForm.resetFields();
-      void queryClient.invalidateQueries({ queryKey: ["organizations"] });
-    },
-    onError: (error) =>
-      message.error(error instanceof ApiError ? error.message : "创建企业失败"),
-  });
-
-  const createRelationship = useMutation({
-    mutationFn: (values: RelationshipForm) =>
+  const createPartnerRelationship = useMutation({
+    mutationFn: (values: PartnerForm) =>
       api.post<Relationship>(
-        "/relationships",
+        "/partner-relationships",
         values,
-        idempotencyKey("relationship"),
+        idempotencyKey("partner-relationship"),
         session.membershipId,
       ),
-    onSuccess: () => {
-      message.success("合作关系与建群任务已创建");
-      setRelationshipOpen(false);
-      relationshipForm.resetFields();
+    onSuccess: (relationship) => {
+      message.success(`合作企业已创建，关系编号 ${relationship.code}`);
+      setPartnerOpen(false);
+      partnerForm.resetFields();
+      void queryClient.invalidateQueries({ queryKey: ["organizations"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
     onError: (error) =>
-      message.error(error instanceof ApiError ? error.message : "创建关系失败"),
+      message.error(
+        error instanceof ApiError
+          ? error.message
+          : "创建合作企业并建立关系失败",
+      ),
   });
 
   const partnerOrganizations =
@@ -218,21 +198,13 @@ export function RelationshipsPage() {
           </Typography.Text>
         </div>
         {canManage ? (
-          <Space wrap>
-            <Button
-              icon={<PlusOutlined />}
-              onClick={() => setOrganizationOpen(true)}
-            >
-              新建合作企业
-            </Button>
-            <Button
-              type="primary"
-              icon={<SafetyCertificateOutlined />}
-              onClick={() => setRelationshipOpen(true)}
-            >
-              建立合作关系
-            </Button>
-          </Space>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setPartnerOpen(true)}
+          >
+            新增合作企业
+          </Button>
         ) : null}
       </div>
 
@@ -247,7 +219,11 @@ export function RelationshipsPage() {
                 color={organization.is_relation_bound ? "success" : "warning"}
               >
                 {organization.name} ·{" "}
-                {organization.is_relation_bound ? "已建立关系" : "待建立关系"}
+                {organization.is_relation_bound
+                  ? organization.relationship_direction === "SUPPLIER"
+                    ? "上游供应商"
+                    : "下游采购商"
+                  : "待建立关系"}
               </Tag>
             ))}
           </Space>
@@ -255,18 +231,18 @@ export function RelationshipsPage() {
       ) : null}
 
       <Modal
-        title="新建合作企业"
-        open={organizationOpen}
-        confirmLoading={createOrganization.isPending}
-        onCancel={() => setOrganizationOpen(false)}
-        onOk={() => organizationForm.submit()}
-        okText="创建企业"
+        title="新增合作企业并建立合作关系"
+        open={partnerOpen}
+        confirmLoading={createPartnerRelationship.isPending}
+        onCancel={() => setPartnerOpen(false)}
+        onOk={() => partnerForm.submit()}
+        okText="创建并生成建群任务"
       >
         <Form
-          form={organizationForm}
+          form={partnerForm}
           layout="vertical"
           requiredMark={false}
-          onFinish={(values) => createOrganization.mutate(values)}
+          onFinish={(values) => createPartnerRelationship.mutate(values)}
         >
           <Form.Item
             name="name"
@@ -285,71 +261,17 @@ export function RelationshipsPage() {
           >
             <Input placeholder="请输入营业执照上的法定名称" />
           </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal
-        title="建立合作关系"
-        open={relationshipOpen}
-        confirmLoading={createRelationship.isPending}
-        onCancel={() => setRelationshipOpen(false)}
-        onOk={() => relationshipForm.submit()}
-        okText="创建并生成建群任务"
-      >
-        <Form
-          form={relationshipForm}
-          layout="vertical"
-          requiredMark={false}
-          onFinish={(values) => createRelationship.mutate(values)}
-        >
-          <Form.Item
-            name="partner_org_id"
-            label="合作企业"
-            rules={[{ required: true, message: "请选择合作企业" }]}
-          >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={partnerOrganizations.map((organization) => ({
-                value: organization.id,
-                label: `${organization.name} · ${
-                  organization.is_relation_bound ? "已建立关系" : "待建立关系"
-                }`,
-              }))}
-              placeholder="选择已登记的外部企业"
-            />
-          </Form.Item>
           <Form.Item
             name="direction"
-            label="合作方向"
-            rules={[{ required: true }]}
+            label="合作身份"
+            extra="一个企业只能绑定一种合作身份，保存后不能重复建立另一种关系。"
+            rules={[{ required: true, message: "请选择合作身份" }]}
           >
             <Select
               options={[
                 { value: "SUPPLIER", label: "上游供应商" },
                 { value: "CUSTOMER", label: "下游采购商" },
               ]}
-            />
-          </Form.Item>
-          <Form.Item
-            name="code"
-            label="内部关系编号"
-            rules={[
-              { required: true, message: "请输入关系编号" },
-              {
-                pattern: /^[A-Z0-9_-]+$/,
-                message: "仅允许大写字母、数字、_ 和 -",
-              },
-            ]}
-          >
-            <Input
-              placeholder="SUP-2026-001"
-              onChange={(event) =>
-                relationshipForm.setFieldValue(
-                  "code",
-                  event.target.value.toUpperCase(),
-                )
-              }
             />
           </Form.Item>
         </Form>

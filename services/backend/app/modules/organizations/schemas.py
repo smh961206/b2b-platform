@@ -17,10 +17,13 @@ class OrganizationCreate(BaseModel):
         return normalized
 
 
+class PartnerRelationshipCreate(OrganizationCreate):
+    direction: str
+
+
 class RelationshipCreate(BaseModel):
     partner_org_id: UUID
     direction: str
-    code: str = Field(min_length=2, max_length=40, pattern=r"^[A-Z0-9_-]+$")
 
 
 class StaffAssignmentCreate(BaseModel):

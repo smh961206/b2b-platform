@@ -9,6 +9,7 @@ from sqlalchemy import (
     Index,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,6 +48,14 @@ class BusinessRelationship(UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin, Ba
             "partner_org_id",
             "direction",
             name="uq_relationship_scope_direction",
+        ),
+        Index(
+            "uq_current_relationship_partner",
+            "merchant_org_id",
+            "partner_org_id",
+            unique=True,
+            sqlite_where=text("status != 'ARCHIVED'"),
+            postgresql_where=text("status != 'ARCHIVED'"),
         ),
         CheckConstraint("merchant_org_id <> partner_org_id", name="distinct_organizations"),
         Index("ix_relationships_merchant_status", "merchant_org_id", "status"),

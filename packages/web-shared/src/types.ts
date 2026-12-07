@@ -43,6 +43,8 @@ export interface Organization {
   status: string;
   is_self: boolean;
   is_relation_bound: boolean;
+  relationship_direction: "SUPPLIER" | "CUSTOMER" | null;
+  relationship_code: string | null;
 }
 
 export interface Relationship {

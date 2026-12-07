@@ -1,3 +1,6 @@
+import secrets
+from datetime import UTC, datetime
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -16,6 +19,13 @@ from app.domain.organizations.models import (
 from app.domain.wechat.models import WeChatGroup
 from app.domain.workflow.models import Task
 from app.services.events import add_outbox_event
+
+
+def generate_relationship_code(direction: RelationshipDirection) -> str:
+    prefix = "SUP" if direction == RelationshipDirection.SUPPLIER else "CUS"
+    date_part = datetime.now(UTC).strftime("%Y%m%d")
+    suffix = secrets.token_hex(3).upper()
+    return f"{prefix}-{date_part}-{suffix}"
 
 
 def relationship_projection(db: Session, relationship: BusinessRelationship) -> dict[str, object]:
@@ -39,6 +49,7 @@ def relationship_projection(db: Session, relationship: BusinessRelationship) -> 
         "merchant_org_name": merchant.name if merchant else "",
         "partner_org_id": str(relationship.partner_org_id),
         "partner_org_name": partner.name if partner else "",
+        "partner_legal_name": partner.legal_name if partner else None,
         "group_count": len(groups),
         "active_group_id": str(active_group.id) if active_group else None,
         "active_group_status": active_group.status.value if active_group else None,

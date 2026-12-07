@@ -3,8 +3,8 @@
     "id": "ORG01",
     "domain": "组织",
     "phase": "P1",
-    "requirement": "企业主体、供货/采购关系、双角色企业分离",
-    "acceptance": "同一企业可有两种关系但群与单据分离",
+    "requirement": "企业主体、供货/采购单一合作身份",
+    "acceptance": "同一企业只能绑定上游供应商或下游采购商之一，禁止重复建立关系",
     "task": "T006",
     "test": "AT01",
     "status": "implemented"

@@ -6,7 +6,7 @@
 |---|---|
 | POST /auth/login, /auth/logout | 登录、退出、会话撤销 |
 | GET /auth/me | 用户、角色、组织及允许工作空间 |
-| POST /organizations | 创建企业主体 |
+| POST /partner-relationships | 原子创建合作企业、单一合作身份、自动关系编号及建群任务 |
 | POST /relationships | 建立供货/采购关系，创建建群任务 |
 | POST /members/invitations | 企业邀请注册 |
 | POST /relationships/{id}/assignments | 业务/财务人员分配 |
@@ -60,7 +60,7 @@
 | 分组 | 已实现端点 | 说明 |
 |---|---|---|
 | 认证 | `POST /auth/login`、`POST /auth/logout`、`GET /auth/me`、`POST /auth/register` | HttpOnly Cookie + Bearer；数据库会话撤销；登录限流；邀请注册 |
-| 组织 | `GET/POST /organizations`、`GET/POST /relationships`、`POST /relationships/{id}/assignments` | 企业双方向关系、建群任务、人员分配 |
+| 组织 | `GET /organizations`、`POST /partner-relationships`、`GET/POST /relationships`、`POST /relationships/{id}/assignments` | 企业与单一合作身份原子创建、自动编号、建群任务、人员分配 |
 | 成员 | `GET /members`、`POST /members/invitations`、`POST /members/wechat-contacts`、`PATCH /members/{id}/status` | 组织/岗位隔离、仅微信联系人、停用并撤销旧会话 |
 | 微信 | `GET/POST /wechat/groups`、群证据/激活/成员、身份挑战/验证/解绑、`GET /wechat/identities`、`POST /wechat/devices`、发送任务排队 | 每个关系最多一个 ACTIVE 群；昵称不作授权 |
 | Agent | `POST /agent/heartbeat`、`POST /agent/messages/batch`、`POST /agent/tasks/claim`、`POST /agent/tasks/{id}/result` | `X-Device-Key`；v1 Schema；租约；UNKNOWN 不重试 |

@@ -6,7 +6,7 @@
 | 表 | 核心字段/约束 |
 |---|---|
 | organizations | id, name, legal_name, status, registration_ref（受控） |
-| relationships | merchant_org_id, partner_org_id, direction SUPPLIER/CUSTOMER, status, code；unique(merchant,partner,direction) |
+| relationships | merchant_org_id, partner_org_id, direction SUPPLIER/CUSTOMER, status, code；当前关系 unique(merchant,partner,direction)；当前合作身份 partial unique(merchant,partner) |
 | users | login_identifier unique, password_hash, status, auth_version |
 | organization_members | org_id,user_id nullable（微信联系人可无登录）, name,status；有效成员去重 |
 | roles, permissions, role_permissions | role_code、permission_code；权限组合唯一 |
@@ -111,7 +111,8 @@
 
 ## P1 物理迁移快照
 
-迁移文件：`services/backend/alembic/versions/e46c99f410aa_initialize_p1_organization_iam_wechat_.py`。
+首版迁移：`services/backend/alembic/versions/e46c99f410aa_initialize_p1_organization_iam_wechat_.py`。
+单一合作身份迁移：`services/backend/alembic/versions/f91a7c2d4e10_one_current_identity_per_partner.py`。
 
 已创建 28 张表，覆盖：
 
@@ -123,6 +124,7 @@
 关键约束已实际在 PostgreSQL 验证：
 
 - `uq_relationship_scope_direction`：经营主体 + 合作方 + 方向唯一。
+- `uq_current_relationship_partner`：经营主体 + 合作方当前状态部分唯一，禁止同一企业绑定第二种身份。
 - `uq_active_group_relationship`：同一关系仅一个 `ACTIVE` 群，PostgreSQL/SQLite partial unique index。
 - `uq_active_identity_binding`：同一微信身份仅一个 `ACTIVE` 绑定。
 - `uq_idempotency`：用户 + 命令 + key 唯一；请求摘要由应用层比较。

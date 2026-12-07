@@ -25,32 +25,30 @@ test("admin logs in and uses real organization, member, and WeChat pages", async
   await expect(page.getByRole("table").getByText("远航制造演示")).toBeVisible();
 
   const newOrganizationName = `E2E合作企业-${Date.now()}`;
-  await page.getByRole("button", { name: "新建合作企业" }).click();
+  await page.getByRole("button", { name: "新增合作企业" }).click();
   await page.getByLabel("企业简称").fill(newOrganizationName);
   await page.getByLabel("法定名称").fill(`${newOrganizationName}有限公司`);
-  await page.getByRole("button", { name: "创建企业" }).click();
+  await page
+    .getByRole("dialog", { name: "新增合作企业并建立合作关系" })
+    .getByRole("combobox", { name: "合作身份" })
+    .click();
+  const supplierOption = page
+    .locator(".ant-select-dropdown:visible .ant-select-item-option")
+    .filter({ hasText: "上游供应商" });
+  await expect(supplierOption).toBeVisible();
+  await supplierOption.click();
+  await page.getByRole("button", { name: "创建并生成建群任务" }).click();
+  await expect(page.getByText(/合作企业已创建，关系编号 SUP-/)).toBeVisible();
   await expect(
-    page.getByText("合作企业已创建，可在“建立合作关系”时选择"),
-  ).toBeVisible();
-  await expect(
-    page.getByText(`${newOrganizationName} · 待建立关系`),
+    page.getByText(`${newOrganizationName} · 上游供应商`),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "建立合作关系" }).click();
-  const partnerCombobox = page
-    .getByRole("dialog", { name: "建立合作关系" })
-    .getByRole("combobox", { name: "合作企业" });
-  await partnerCombobox.click();
-  await partnerCombobox.fill(newOrganizationName);
-  const newOrganizationOption = page
-    .locator(".ant-select-dropdown:visible .ant-select-item-option")
-    .filter({ hasText: newOrganizationName });
-  await expect(newOrganizationOption).toBeVisible();
-  await newOrganizationOption.click();
-  await page
-    .getByRole("dialog", { name: "建立合作关系" })
-    .getByRole("button", { name: "Close" })
-    .click();
+  await expect(
+    page
+      .getByRole("table")
+      .getByText(new RegExp(`SUP-\\d{8}-[A-F0-9]{6}`))
+      .first(),
+  ).toBeVisible();
 
   await page.getByRole("menuitem", { name: "成员与岗位" }).click();
   await expect(page.getByText("演示管理员")).toBeVisible();

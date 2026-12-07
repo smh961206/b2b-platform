@@ -6,92 +6,86 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
 from app.core.database import SessionLocal
-from app.domain.enums import GroupStatus
+from app.domain.enums import GroupStatus, RelationshipDirection, RelationshipStatus
+from app.domain.organizations.models import BusinessRelationship
 from app.domain.wechat.models import WeChatGroup
 from app.services.event_worker import dispatch_outbox_batch
 from tests.conftest import API
 
 
-def test_idempotent_organization_and_dual_role_relationships(
-    client: TestClient, login_headers
-) -> None:
+def test_atomic_partner_relationship_and_single_identity(client: TestClient, login_headers) -> None:
     headers = login_headers()
     suffix = uuid4().hex[:8]
-    organization_body = {
-        "name": f"双角色合成企业-{suffix}",
-        "legal_name": f"双角色合成企业（{suffix}）有限公司",
+    body = {
+        "name": f"原子合作企业-{suffix}",
+        "legal_name": f"原子合作企业（{suffix}）有限公司",
+        "direction": "SUPPLIER",
     }
-    idempotency_key = f"create-org-{suffix}"
+    idempotency_key = f"create-partner-{suffix}"
 
     first = client.post(
-        f"{API}/organizations",
+        f"{API}/partner-relationships",
         headers={**headers, "Idempotency-Key": idempotency_key},
-        json=organization_body,
+        json=body,
     )
     assert first.status_code == 200, first.text
+    first_data = first.json()["data"]
+    assert first_data["code"].startswith("SUP-")
+    assert len(first_data["code"].split("-")[2]) == 6
+
     second = client.post(
-        f"{API}/organizations",
+        f"{API}/partner-relationships",
         headers={**headers, "Idempotency-Key": idempotency_key},
-        json=organization_body,
+        json=body,
     )
     assert second.status_code == 200
-    assert second.json()["data"]["id"] == first.json()["data"]["id"]
+    assert second.json()["data"]["id"] == first_data["id"]
+    assert second.json()["data"]["code"] == first_data["code"]
 
-    organizations_before_relationship = client.get(f"{API}/organizations", headers=headers).json()[
-        "data"
-    ]
     created_organization = next(
         item
-        for item in organizations_before_relationship
-        if item["id"] == first.json()["data"]["id"]
+        for item in client.get(f"{API}/organizations", headers=headers).json()["data"]
+        if item["id"] == first_data["partner_org_id"]
     )
-    assert created_organization["is_relation_bound"] is False
+    assert created_organization["is_relation_bound"] is True
+    assert created_organization["relationship_direction"] == "SUPPLIER"
+    assert created_organization["relationship_code"] == first_data["code"]
 
-    conflict = client.post(
-        f"{API}/organizations",
+    idempotency_conflict = client.post(
+        f"{API}/partner-relationships",
         headers={**headers, "Idempotency-Key": idempotency_key},
         json={
             "name": f"不同参数-{suffix}",
             "legal_name": f"不同参数（{suffix}）有限公司",
+            "direction": "CUSTOMER",
         },
     )
-    assert conflict.status_code == 409
-    assert conflict.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert idempotency_conflict.status_code == 409
+    assert idempotency_conflict.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
 
-    partner_id = first.json()["data"]["id"]
-    created_relationships: list[str] = []
-    for direction in ("SUPPLIER", "CUSTOMER"):
-        response = client.post(
-            f"{API}/relationships",
-            headers={**headers, "Idempotency-Key": f"{direction}-{suffix}"},
-            json={
-                "partner_org_id": partner_id,
-                "direction": direction,
-                "code": f"{direction[:3]}-{suffix.upper()}",
-            },
-        )
-        assert response.status_code == 200, response.text
-        created_relationships.append(response.json()["data"]["id"])
-
-    assert len(set(created_relationships)) == 2
-    projected = client.get(f"{API}/relationships", headers=headers).json()["data"]
-    created = [item for item in projected if item["id"] in created_relationships]
-    assert {item["direction"] for item in created} == {"SUPPLIER", "CUSTOMER"}
+    repeated_identity = client.post(
+        f"{API}/relationships",
+        headers={**headers, "Idempotency-Key": f"repeat-{suffix}"},
+        json={
+            "partner_org_id": first_data["partner_org_id"],
+            "direction": "CUSTOMER",
+        },
+    )
+    assert repeated_identity.status_code == 409
+    assert repeated_identity.json()["error"]["code"] == "CONFLICT"
 
     with SessionLocal() as db:
-        db.add_all(
-            [
-                WeChatGroup(
-                    relationship_id=UUID(relationship_id),
-                    provider_group_ref=f"mock-dual-{relationship_id}",
-                    display_name=f"双角色独立群-{index}",
-                    status=GroupStatus.ACTIVE,
-                    verified_at=datetime.now(UTC),
-                )
-                for index, relationship_id in enumerate(created_relationships)
-            ]
+        db.add(
+            BusinessRelationship(
+                merchant_org_id=UUID(first_data["merchant_org_id"]),
+                partner_org_id=UUID(first_data["partner_org_id"]),
+                direction=RelationshipDirection.CUSTOMER,
+                status=RelationshipStatus.ACTIVE,
+                code=f"CUS-DB-{suffix.upper()}",
+            )
         )
-        db.commit()
+        with pytest.raises(IntegrityError):
+            db.commit()
 
 
 def test_only_one_active_group_per_relationship(client: TestClient, login_headers) -> None:
@@ -118,22 +112,13 @@ def test_only_one_active_group_per_relationship(client: TestClient, login_header
 def test_outbox_and_inbox_dispatch_are_idempotent(client: TestClient, login_headers) -> None:
     headers = login_headers()
     suffix = uuid4().hex[:8]
-    organization = client.post(
-        f"{API}/organizations",
-        headers={**headers, "Idempotency-Key": f"worker-org-{suffix}"},
+    relationship = client.post(
+        f"{API}/partner-relationships",
+        headers={**headers, "Idempotency-Key": f"worker-partner-{suffix}"},
         json={
             "name": f"事件合成企业-{suffix}",
             "legal_name": f"事件合成企业（{suffix}）有限公司",
-        },
-    )
-    assert organization.status_code == 200
-    relationship = client.post(
-        f"{API}/relationships",
-        headers={**headers, "Idempotency-Key": f"worker-rel-{suffix}"},
-        json={
-            "partner_org_id": organization.json()["data"]["id"],
             "direction": "SUPPLIER",
-            "code": f"EVT-{suffix.upper()}",
         },
     )
     assert relationship.status_code == 200, relationship.text
