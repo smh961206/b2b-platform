@@ -7,7 +7,7 @@
     "acceptance": "同一企业可有两种关系但群与单据分离",
     "task": "T006",
     "test": "AT01",
-    "status": "planned"
+    "status": "implemented"
   },
   {
     "id": "ORG02",
@@ -17,7 +17,7 @@
     "acceptance": "内部员工可跨群，外部仅自身，解绑失效",
     "task": "T006",
     "test": "AT02",
-    "status": "planned"
+    "status": "implemented"
   },
   {
     "id": "ORG03",
@@ -27,7 +27,7 @@
     "acceptance": "单关系仅一有效群，未验证不自动执行",
     "task": "T009",
     "test": "AT01",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "ORG04",
@@ -37,7 +37,7 @@
     "acceptance": "昵称不是授权，未知身份不能写敏感业务",
     "task": "T009",
     "test": "AT02",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "ORG05",
@@ -57,7 +57,7 @@
     "acceptance": "所有接口、搜索、导出、文件均不能越权",
     "task": "T007",
     "test": "AT03",
-    "status": "planned"
+    "status": "implemented"
   },
   {
     "id": "IAM02",
@@ -67,7 +67,7 @@
     "acceptance": "过期凭证/角色撤销后拒绝动作",
     "task": "T007",
     "test": "AT03",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "WX01",
@@ -77,7 +77,7 @@
     "acceptance": "证据登记，未证能力禁用或人工回退",
     "task": "T003",
     "test": "AT04",
-    "status": "planned"
+    "status": "evidence_pending"
   },
   {
     "id": "WX02",
@@ -87,7 +87,7 @@
     "acceptance": "授权测试群消息可追溯至原始来源",
     "task": "T010",
     "test": "AT04",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "WX03",
@@ -97,7 +97,7 @@
     "acceptance": "重复上传无重复事实，缺口明确",
     "task": "T010",
     "test": "AT05",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "WX04",
@@ -107,7 +107,7 @@
     "acceptance": "错误群拒绝；未知结果不重发",
     "task": "T011",
     "test": "AT06",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "WX05",
@@ -427,7 +427,7 @@
     "acceptance": "提交失败无孤立事件，重试无重复",
     "task": "T008",
     "test": "AT19",
-    "status": "planned"
+    "status": "implemented"
   },
   {
     "id": "FLOW02",
@@ -447,7 +447,7 @@
     "acceptance": "角色导航准确，后端权限不依赖菜单",
     "task": "T007",
     "test": "AT03",
-    "status": "planned"
+    "status": "implemented"
   },
   {
     "id": "WEB02",
@@ -517,7 +517,7 @@
     "acceptance": "模拟不能真实发送/支付，迁移可验证",
     "task": "T004",
     "test": "AT20",
-    "status": "planned"
+    "status": "implemented"
   },
   {
     "id": "OPS02",

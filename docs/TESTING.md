@@ -1,6 +1,6 @@
 # 验收及测试计划
 
-以下用例均待执行，非测试结果。每个 AT 为用例组，在实施时扩展为独立自动化案例；CI 保存运行命令、版本、日志、数据与实际结果。合成测试企业 A/B、各两名外部人员、多名业务财务及模拟机器人；所有环境默认 MockBank、MockLogistics、MockWechat。测试中不得操作真实账户或群。
+AT01–AT20 的完整用例组仍按阶段扩展；下表保留整体计划。P1 实际执行证据见文末“P1 执行结果”，不得用局部通过宣称整组 AT 完成。所有测试使用合成数据；P1 环境只启用 MockWechat，未接入真实银行、物流或群。
 
 | 用例组 | 输入/操作 | 必须验证的结果 |
 |---|---|---|
@@ -27,3 +27,30 @@
 
 ## 发布门槛
 安全、财务、幂等、跨企业隔离、模拟环境零副作用等红线必须 100% 通过。普通识别准确率、P95 延迟、设备容量及 SLA 先建立真值与实测基线后确定生产门槛；测试结果不能用模型自报置信度代替。测试分 unit/domain、PostgreSQL integration、OpenAPI/adapter contract、UI E2E、真实授权 wxauto 试点。回放与自动化测试不代表真实设备稳定性；生产启用前另签收真实运行证据。
+
+## P1 执行结果（2026-12-07）
+
+| 套件 | 命令 | 结果 |
+|---|---|---|
+| 后端静态/单测/集成/权限 | `ruff check app tests alembic`；`.venv/bin/pytest -q` | Ruff 通过；13 passed |
+| 桌面 Agent | `.venv/bin/ruff check b2b_agent tests`；`.venv/bin/pytest -q` | 通过；3 passed |
+| Web 类型 | `pnpm typecheck` | 共享包与三应用全部通过 |
+| Web 单测 | `pnpm test` | 1 passed；三应用当前无独立测试文件 |
+| Web 构建 | `pnpm build` | 三应用成功 |
+| 本地浏览器 E2E | `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e` | 4 passed |
+| Compose 浏览器 E2E | `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e:compose` | 4 passed |
+| PostgreSQL | Alembic + TestClient smoke | head、28 表、2 partial index、登录/2 关系/2 群通过 |
+| 基础设施读写 | Redis/RabbitMQ/S3 合成读写 | 通过 |
+| Compose | `docker compose up -d --build` | API/Worker/Web/依赖健康；三端入口 200 |
+
+P1 已覆盖的 AT 子项：
+
+- AT01：同一企业双关系、关系唯一、唯一活跃群数据库约束。
+- AT02：邀请注册、角色作用域、成员停用、会话撤销、仅微信联系人与绑定/解绑。
+- AT03：外部企业看不到其他关系/成员；猜 ID 返回 404；无权限创建企业返回 403；管理员仍受服务端校验。
+- AT05（Mock 子项）：重复上传同一 event_id 被识别；Inbox 不重复处理。
+- AT06（Mock 子项）：群未激活/无在线设备拒绝发送；UNKNOWN 结果不重试。
+- AT19（P1 子项）：幂等冲突、Outbox 重投不重复 Inbox、审计同事务写入。
+- AT20（P1 子项）：Compose 模拟隔离、三端入口、迁移和基础设施启动。
+
+仍未执行：真实 wxauto W01–W21、真实群建群/邀请/收发、Windows 离线重启、银行/付款、物流、AI 回放、完整订单及财务 AT11–AT18。

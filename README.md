@@ -1,22 +1,64 @@
-# AI B2B 供应链智能交易平台 · P0 设计基线
+# AI B2B 供应链智能交易平台
 
-版本：0.1.2（2026-12-07）｜状态：设计草案，待业务确认；无生产代码。
+版本：0.2.0（2026-12-07）｜阶段：P1 基础工程已实现并验证
 
-## 目标
-面向赚取购销差价的自营交易主体，打通上游供应商专属微信群、下游采购商专属微信群、内部业务/财务/支持工作台及上下游 PC/H5 门户。统一商品、询报价、销售/采购、收付款、物流和经营数据；AI 负责提取与协同，确定性领域服务决定交易行为。
+## 当前能力
 
-## 阅读顺序
-1. [产品需求 PRD](docs/PRD.md)、[需求登记册](docs/REQUIREMENTS.md)及[业务规则](docs/BUSINESS_RULES.md)
-2. [架构](docs/ARCHITECTURE.md)、[技术栈](docs/TECH_STACK.md)、[数据模型](docs/DATABASE.md)、[ER 图](docs/ER_DIAGRAM.md)
-3. [权限](docs/PERMISSIONS.md)、[工作流](docs/WORKFLOW.md)、[财务](docs/FINANCE.md)、[物流](docs/LOGISTICS.md)
-4. [微信接入](docs/WECHAT_AGENT.md)、[wxauto 能力矩阵](docs/WECHAT_CAPABILITIES.md)、[AI](docs/AI_AGENT.md)、[API](docs/API.md)、[事件](docs/EVENTS.md)
-5. [页面](docs/PAGES.md)、[UI/UX](docs/UI_UX.md)、[安全](docs/SECURITY.md)、[测试](docs/TESTING.md)、[部署](docs/DEPLOYMENT.md)
-6. [路线图](docs/ROADMAP.md)、[任务](docs/TASKS.md)、[进度](docs/PROGRESS.md)、[决策登记](docs/DECISIONS.md)
+- 模块化单体 FastAPI + SQLAlchemy + Alembic，PostgreSQL 为正式事实源。
+- React + TypeScript 三端 Web：内部管理端、供应商端、采购商端，PC/H5 响应式。
+- 企业、供货/采购关系、成员、岗位、邀请注册、仅微信联系人和会话撤销。
+- 登录认证、角色权限、企业数据隔离、登录限流、审计、幂等命令。
+- 微信身份一次性验证/解绑、唯一有效专属群、群证据、成员映射、设备登记。
+- 本地 Agent v1 通信协议、Mock Adapter 与默认关闭的 wxautox4 Plus Adapter。
+- PostgreSQL 事务 Outbox、Inbox 去重、Worker、任务/设备租约和未知发送结果保护。
+- Docker Compose：PostgreSQL、Redis、RabbitMQ、LocalStack S3、API、Worker、三端 Web。
 
-根目录 AGENTS.md 是后续 AI 编程约束；requirements.json 是机器可读需求索引。所有路径均相对仓库根目录。
+所有真实微信发送、付款和物流副作用保持关闭。Mock 测试通过不代表 wxauto 生产能力验收。
 
-## 当前交付边界
-此包为 P0 设计基线，不包含可运行 Web、SQL migration、银行/物流签约或已验证 wxauto 测试报告。用户进一步确认前述 wxauto 能力均支持；记录为用户确认，不等于本项目生产验收。具体运行版本、实测日志及商业授权凭据待归档。已核对 v4.0 官方接口，建议 Plus wxautox4；建群、邀请、文件下载、历史补采等有文档依据。商业授权、实际身份稳定性、并发和离线完整性需独立验收。
+## 快速启动
 
-## 下一步
-按 TASKS 的 T001–T005 初始化仓库并建立本地开发环境；先实现组织权限和微信接入契约，后续以一笔模拟订单走通全部链路。禁止在测试环境向真实群发消息或调用真实付款。
+```bash
+cp .env.example .env
+pnpm install --frozen-lockfile
+cd services/backend && uv sync --all-extras
+cd ../..
+docker compose up -d --build
+```
+
+打开 <http://127.0.0.1:8080/>。三端入口：
+
+- 内部管理端：<http://127.0.0.1:8080/admin/>
+- 供应商端：<http://127.0.0.1:8080/supplier/>
+- 采购商端：<http://127.0.0.1:8080/customer/>
+
+合成演示账号：`admin@demo.local`、`supplier@demo.local`、`customer@demo.local`，统一密码 `DemoPass123!`。不得用于生产。
+
+## 本地开发
+
+```bash
+pnpm dev:admin       # 5173
+pnpm dev:supplier    # 5174
+pnpm dev:customer    # 5175
+cd services/backend && uv run uvicorn app.main:app --reload
+```
+
+SQLite 是基础设施不可用时的开发/测试降级模式；PostgreSQL 迁移与冒烟证据见 [PROGRESS](docs/PROGRESS.md)。
+
+## 验证
+
+```bash
+cd services/backend && uv run pytest
+cd apps/desktop-agent && uv run pytest
+pnpm typecheck && pnpm test && pnpm build
+PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e
+PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e:compose
+```
+
+## 文档索引
+
+需求与规则：[PRD](docs/PRD.md)、[REQUIREMENTS](docs/REQUIREMENTS.md)、[BUSINESS_RULES](docs/BUSINESS_RULES.md)。
+工程：[ARCHITECTURE](docs/ARCHITECTURE.md)、[DATABASE](docs/DATABASE.md)、[API](docs/API.md)、[DEPLOYMENT](docs/DEPLOYMENT.md)。
+治理：[SECURITY](docs/SECURITY.md)、[PERMISSIONS](docs/PERMISSIONS.md)、[TESTING](docs/TESTING.md)。
+执行：[TASKS](docs/TASKS.md)、[PROGRESS](docs/PROGRESS.md)、[DECISIONS](docs/DECISIONS.md)、[CHANGELOG](docs/CHANGELOG.md)。
+
+根目录 `AGENTS.md` 是所有 AI 编程任务的约束；`requirements.json` 是机器可读需求状态源。

@@ -1,4 +1,4 @@
-.PHONY: install backend-install web-install dev-backend dev-admin test backend-test web-test migrate seed migrate-down compose-up compose-down
+.PHONY: install backend-install agent-install web-install dev-backend dev-admin test backend-test agent-test web-test migrate seed migrate-down compose-up compose-down
 
 install: backend-install web-install
 
@@ -8,16 +8,22 @@ backend-install:
 web-install:
 	pnpm install --frozen-lockfile
 
+agent-install:
+	cd apps/desktop-agent && uv sync --all-extras
+
 dev-backend:
 	cd services/backend && uv run uvicorn app.main:app --reload --port 8000
 
 dev-admin:
 	pnpm dev:admin
 
-test: backend-test web-test
+test: backend-test agent-test web-test
 
 backend-test:
 	cd services/backend && uv run pytest
+
+agent-test:
+	cd apps/desktop-agent && uv run pytest
 
 web-test:
 	pnpm test

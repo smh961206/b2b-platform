@@ -1,5 +1,14 @@
 # 变更记录
 
+## 0.2.0 — 2026-12-07
+- 从 P0 设计基线初始化为可运行 Monorepo；新增 FastAPI、三个 React/TypeScript Web、共享 API 客户端和桌面 Agent 包。
+- 实现企业/双关系、成员/岗位、邀请注册、仅微信联系人、会话认证与撤销、登录限流、角色权限和跨企业隔离。
+- 实现微信身份一次性验证/解绑、唯一有效专属群、群证据、开户检查、成员映射、Mock 设备及 Agent v1 协议。
+- 实现 SQLAlchemy 28 表、Alembic 首版迁移、PostgreSQL 部分唯一索引、事务审计、幂等命令、Outbox/Inbox 和 Worker。
+- 实现 Mock 与能力门禁型 wxautox4 Plus Adapter；真实发送、付款、物流副作用默认禁用。
+- 新增三端 PC/H5 真实业务页面、演示数据、CI、Compose、Redis、RabbitMQ、S3 兼容存储及部署文档。
+- 验证：13 个后端测试、3 个 Agent 测试、1 个前端单测、4 个本地 E2E、4 个 Compose E2E；PostgreSQL/Redis/RabbitMQ/S3 实际连通。
+
 ## 0.1.2 — 2026-12-07
 - 记录用户确认前述 wxauto 能力均支持，作为开发基线；P1 不受该项阻塞。
 - 保留生产实测、具体版本与授权凭据归档要求；未执行真实微信操作或新增业务代码。

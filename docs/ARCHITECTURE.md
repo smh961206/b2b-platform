@@ -49,3 +49,15 @@ infrastructure/  migrations/  tests/  scripts/  docs/
 
 ## 5. 关键可靠性
 有界重试、死信、租约及 fencing token、人工接管、外部结果核验、短期缓存、断点、群级缺口、独立告警。API/事件版本向后兼容；按数据保留目的拆分日志与消息。消息和轨迹表可在量测后按时间分区，报表优先读取投影。技术性能目标待业务基线验证。
+
+## P1 实际落地
+
+- `services/backend/app/domain`：IAM、组织、微信、工作流 SQLAlchemy 模型；首版迁移 28 表。
+- `services/backend/app/modules`：认证/成员、组织关系、微信群/Agent、运营查询的 HTTP/应用服务。
+- `services/backend/app/services`：事务命令、审计、Outbox、Outbox Worker/Inbox 去重。
+- `services/backend/app/integrations`：Redis、RabbitMQ、Local/S3 存储适配器。
+- `packages/web-shared` + 三个 `apps/*-web`：共享 UI/API 客户端，独立构建入口与路由 base。
+- `apps/desktop-agent`：Mock、能力门禁 wxautox4 Plus、Agent v1 HTTP transport。
+- `packages/protocols/agent-v1.schema.json`：本机/云端通信版本化契约。
+
+P1 的事实一致性主链为 PostgreSQL Outbox → Worker → Inbox。RabbitMQ 已配置并具备发布适配器，但尚未把 broker 消费拓扑作为唯一事件主链；容量与 exactly-once 语义仍需后续实测，业务从不声明 exactly-once。

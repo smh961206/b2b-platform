@@ -108,3 +108,25 @@
 - 常用联合索引：relationship_id+status+created_at，group_id+occurred_at，sku_id+有效期，bank_account_id+booked_at，shipment_id+occurred_at，tasks(status,due_at,priority)，outbox(status,created_at)。
 - 先实现应用层行级权限并用数据库约束、独立测试强化；评估 RLS，启用后必须用非 owner 角色并验证连接池上下文。日志/消息按量测分区，分区唯一键设计须明确。
 - 成交快照、财务分录、原始事件不可普通更新删除；更正以版本/反向记录完成。软删除不替代法定/必要数据清理。完整外键、迁移及物理 schema 属 P1 任务。
+
+## P1 物理迁移快照
+
+迁移文件：`services/backend/alembic/versions/e46c99f410aa_initialize_p1_organization_iam_wechat_.py`。
+
+已创建 28 张表，覆盖：
+
+- 组织关系：`organizations`、`relationships`、`staff_assignments`。
+- IAM：`users`、`auth_sessions`、`roles`、`permissions`、`role_permissions`、`organization_members`、`member_roles`、`member_invitations`。
+- 微信：`wechat_identities`、`wechat_bindings`、`wechat_groups`、`group_members`、`robot_accounts`、`agent_devices`、`robot_group_assignments`、`group_policies`、`messages`、`attachments`。
+- 工作流：`audit_logs`、`outbox_events`、`inbox_events`、`idempotency_records`、`tasks`、`agent_tasks`。
+
+关键约束已实际在 PostgreSQL 验证：
+
+- `uq_relationship_scope_direction`：经营主体 + 合作方 + 方向唯一。
+- `uq_active_group_relationship`：同一关系仅一个 `ACTIVE` 群，PostgreSQL/SQLite partial unique index。
+- `uq_active_identity_binding`：同一微信身份仅一个 `ACTIVE` 绑定。
+- `uq_idempotency`：用户 + 命令 + key 唯一；请求摘要由应用层比较。
+- `uq_inbox_consumer_event`：消费方 + event_id 唯一。
+- `uq_message_device_event`：设备 + source_event_key 唯一。
+
+升级/降级均在 SQLite 完成演练；PostgreSQL 已执行 `upgrade head` 并验证迁移版本和索引。回退策略：发布前先在隔离数据库执行 `downgrade base`，生产收缩迁移需先备份并确认无新版本写入；不得在含真实业务数据的环境直接演练 destructive downgrade。

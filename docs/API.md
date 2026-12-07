@@ -52,3 +52,28 @@
 | GET /analytics/profit | 权限及财务期间/口径 |
 
 样例：`POST /agent/messages/batch` 请求 `{schema_version:1, events:[{event_id, local_seq, group_ref, sender_ref, occurred_at, captured_at, kind, body, history_flag}]}`；返回 `{accepted:[event_id], duplicates:[event_id], rejected:[{event_id,code}]}`，ACK 仅在事务提交后。设备身份不由 body 决定。`POST /payment-allocations` 请求 `{bank_transaction_id, receivable_id, amount:"9500.00", expected_version:3}`，响应返回核销 ID、剩余应收和当前版本，不接受凭证图片直接设置 PAID。各阶段详细字段/响应/错误及 OpenAPI 测试需在代码任务完成。
+
+## P1 物理 API 快照
+
+以下端点已在 FastAPI OpenAPI 中生成并通过 SQLite/PostgreSQL 冒烟或自动化测试。
+
+| 分组 | 已实现端点 | 说明 |
+|---|---|---|
+| 认证 | `POST /auth/login`、`POST /auth/logout`、`GET /auth/me`、`POST /auth/register` | HttpOnly Cookie + Bearer；数据库会话撤销；登录限流；邀请注册 |
+| 组织 | `GET/POST /organizations`、`GET/POST /relationships`、`POST /relationships/{id}/assignments` | 企业双方向关系、建群任务、人员分配 |
+| 成员 | `GET /members`、`POST /members/invitations`、`POST /members/wechat-contacts`、`PATCH /members/{id}/status` | 组织/岗位隔离、仅微信联系人、停用并撤销旧会话 |
+| 微信 | `GET/POST /wechat/groups`、群证据/激活/成员、身份挑战/验证/解绑、`GET /wechat/identities`、`POST /wechat/devices`、发送任务排队 | 每个关系最多一个 ACTIVE 群；昵称不作授权 |
+| Agent | `POST /agent/heartbeat`、`POST /agent/messages/batch`、`POST /agent/tasks/claim`、`POST /agent/tasks/{id}/result` | `X-Device-Key`；v1 Schema；租约；UNKNOWN 不重试 |
+| 运营 | `GET /dashboard`、`GET /operations/tasks|audit|outbox` | 按工作空间过滤的脱敏投影 |
+
+### 响应与幂等
+
+- 成功：`{"request_id":"...","data":...}`。
+- 错误：`{"request_id":"...","error":{"code":"...","message":"...","details":...}}`。
+- 业务写命令要求 `Idempotency-Key`（8–120 字符）。同用户、同命令、同 key、同请求摘要返回首次结果；不同摘要返回 409 `IDEMPOTENCY_CONFLICT`。
+- 群激活要求 Header `If-Match-Version`；成员/群服务同时检查业务范围，不仅依赖菜单权限。
+- Agent 生产真实发送仍需 `B2B_ALLOW_REAL_SIDE_EFFECTS=true`、production 环境、wxauto 实测和独立审批；P1 默认硬禁用。
+
+### P1 错误码
+
+`UNAUTHENTICATED`、`INVALID_CREDENTIALS`、`SESSION_REVOKED`、`LOGIN_RATE_LIMITED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_ERROR`、`IDEMPOTENCY_CONFLICT`、`COMMAND_IN_PROGRESS`、`ACTIVATION_CHECKLIST_INCOMPLETE`、`DEVICE_UNAUTHENTICATED`、`INVALID_CHALLENGE`。

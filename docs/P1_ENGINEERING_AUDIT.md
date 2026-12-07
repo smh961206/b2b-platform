@@ -13,7 +13,7 @@
 | 原 TASKS 将微信身份、群绑定和协议放在 P2 | 与本次指令冲突 | 本次实现领域表、API、Mock 契约及无副作用测试；wxautox4 仅实现可替换适配器壳和能力门禁 |
 | wxauto 无稳定群 ID、成员全量、撤回事件的明确保证 | 不能把显示名或昵称用于授权 | 平台群主键与关系绑定；外部引用可空；高风险操作要求人工确认且只允许 Mock 自动化 |
 | 技术栈同时列出 Redis/RabbitMQ，但原文档称按负载启用 | 与本次“配置”要求不完全一致 | Compose 和健康配置全部提供；P1 事实一致性依赖 PostgreSQL Outbox，不宣称 broker exactly-once |
-| 当前机器未在 PATH 发现 `docker`，但存在 Docker Desktop 应用 | 无法直接证明 Compose 服务可启动 | 交付并可静态校验 Compose；尝试使用 Docker Desktop 内置 CLI。若守护进程不可用，记录环境阻塞，SQLite 测试不得替代 PostgreSQL 证据 |
+| 当前机器 `docker` 不在默认 PATH，但存在 Docker Desktop 应用 | 初始无法直接证明 Compose 服务可启动 | 已使用 Desktop 内置 CLI 与凭据助手路径启动完整 Compose；PostgreSQL、Redis、RabbitMQ、S3、API、Worker、Web 均通过真实启动验证 |
 | 登录协议未指定令牌格式与撤销 | 仅 JWT 无法满足退出即失效 | 实施数据库会话、短期签名令牌、`auth_version` 与吊销检查 |
 | 多态财务外键及 RLS 尚未定稿 | 不属于 P1 | 保留待 P5/P6 设计，不在 P1 假实现资金闭环 |
 | 微信真实发送、付款、物流接口未签约/未实测 | 不能执行真实副作用 | 全部使用 Mock 适配器；测试环境硬门禁禁止真实发送与支付 |

@@ -1,9 +1,63 @@
 # 部署与运行保障
 
-开发、测试/模拟、生产环境隔离数据库、对象存储、凭据及微信设备；模拟环境网络/权限层禁止真实群发送和真实付款。初期 Docker Compose：Web 静态资源、FastAPI、PostgreSQL、Worker、调度、对象存储模拟；按负载加入 Redis/RabbitMQ。Nginx TLS，数据库仅内网。Windows wxauto 独立交互桌面，主动 HTTPS 连接云端，不暴露本地控制端口。实际服务器、域名、银行及物流未选定。
+## 1. P1 本地方案
 
-CI：lint/typecheck、单测、迁移检查、API 契约、集成及权限测试、构建、依赖扫描；生产发布需审核与回退预案。数据库迁移向后兼容，先扩展再收缩；设备/事件协议版本兼容，灰度更新。不得自动升级未经兼容验证的微信客户端或依赖。
+开发、测试/模拟、生产必须隔离数据库、对象存储、凭据和微信设备。P1 Compose 只用于本地开发：
 
-监控：API 延迟/错误率、DB 连接/慢查询、outbox/inbox 积压、任务死信、设备/群心跳及缺口、附件错误、发送 UNKNOWN、模型成本/延迟、银行/物流回调异常、磁盘与备份。独立于微信的告警渠道。运行模式支持 AI 暂停、微信离线、银行保护、物流降级、只读及紧急停止。
+| 服务 | 镜像/端口 | 用途 |
+|---|---|---|
+| PostgreSQL 16 | `127.0.0.1:5432` | 正式事实源、Outbox/Inbox |
+| Redis 7 | `127.0.0.1:6379` | 登录限流及后续缓存基座 |
+| RabbitMQ 3.13 | `5672`，管理端 `15672` | 可替换事件传输 |
+| LocalStack 4.9.2 | `127.0.0.1:4566` | S3 兼容对象存储 |
+| API | `127.0.0.1:8000` | FastAPI |
+| Worker | 内部 | Outbox 轮询/Inbox 去重 |
+| Web/Nginx | `127.0.0.1:8080` | `/admin/`、`/supplier/`、`/customer/` |
 
-巡检初始建议：设备 30–60 秒、任务积压 1–5 分钟、未处理询价/收款 5–10 分钟、发货及物流按 SLA/接口限制、每日对账及备份。时间参数待实测。恢复需先核对银行/微信实际结果，禁止历史外部任务无条件重放。定期数据库和附件恢复演练，验证财务余额、订单及任务一致性；RPO/RTO 根据业务中断成本确认。容量基准由真实群数量、峰值消息、附件和订单量确定，不凭示例配置承诺稳定性。
+MinIO 当前 Docker Hub 仓库不可访问，因此按 D21 使用固定 LocalStack 版本。业务侧只通过 `BlobStorage` 适配器使用 S3 API。
+
+## 2. 启动
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose ps
+curl http://127.0.0.1:8080/health
+```
+
+API 容器启动时执行：
+
+```bash
+uv run alembic upgrade head
+uv run python -m app.seed
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+合成演示数据可重复执行，不应在生产运行。生产环境禁止使用 `.env.example` 中的任何默认密码。
+
+## 3. 健康检查
+
+- API：`GET /health` 必须返回 `mock_only`，除非生产审批显式开启真实副作用。
+- PostgreSQL：`pg_isready` 及 Alembic `current` 为 head。
+- Redis：`PING`。
+- RabbitMQ：`rabbitmq-diagnostics ping`。
+- 对象存储：`_localstack/health` 及初始化桶存在。
+- Worker：日志出现 `outbox worker started`；监控 Outbox PENDING/FAILED 与 Inbox 唯一冲突。
+- Web：三端入口返回 HTML，登录通过 Nginx `/api/v1` 代理。
+
+## 4. 当前验证证据
+
+2026-12-07 已实际启动完整 Compose，所有容器健康。PostgreSQL 迁移 `e46c99f410aa` 创建 28 张表；Redis、RabbitMQ、S3 完成读写/连接；Admin/Supplier/Customer 入口均 HTTP 200；Compose 浏览器 E2E 4/4 通过。详见 PROGRESS。
+
+## 5. 生产待办
+
+- TLS、真实域名、秘密管理、网络分段、备份与恢复演练。
+- 对外关闭 PostgreSQL/Redis/RabbitMQ/对象存储管理端口。
+- 启用管理员 MFA、外部企业成员交接和审批职责分离。
+- 选择已签约对象存储、监控告警、OpenTelemetry、Prometheus/Grafana。
+- Windows wxauto 设备独立交互桌面，只能主动连接云端；版本、授权、补丁和实机证据先归档再灰度。
+- 数据库迁移遵循先扩展后收缩；外部发送/付款结果未知时禁止自动重放。
+
+## 6. CI
+
+CI 包含：Python Ruff/测试、前端类型/单测/构建、Compose 配置校验、Playwright Chromium E2E。生产发布仍需人工审批、迁移回退方案和外部能力证据。

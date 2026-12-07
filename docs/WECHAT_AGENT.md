@@ -31,3 +31,16 @@ Adapter 契约：list_visible_groups、resolve_group、listen、read_recent、do
 
 ## 6. 试验与验收
 先用两个合成业务群及测试账号，验证并发、重名、同内容连续消息、重复文件、断网后补采、重启发送不确定、历史回放、错误目标群拒绝。再用已授权业务群观察模式试点。报告真实覆盖率、采集/发送延迟、设备容量、缺口、CPU/内存，不猜测最大群数。任何未验证能力必须禁用或人工回退。
+
+## P1 实施结果
+
+- Agent 包：`apps/desktop-agent`；统一 Adapter 契约含群发现、解析、发送、健康；能力矩阵记录 documented/user_reported/tested/enabled。
+- Mock Adapter 全部合成能力已启用，但只在内存记录发送，不连接微信。
+- wxautox4 Plus Adapter 惰性导入 SDK；默认关闭，所有方法先通过环境与能力门禁，真实发送未实现。
+- 通信协议：`packages/protocols/agent-v1.schema.json`；心跳、100 条内消息批量、task claim/result。
+- 设备认证：`X-Device-Key`，服务端只保存 SHA-256；设备只能访问已分配群。
+- 入站：event_id 在设备范围唯一，Inbox 同时去重；已提交后才返回 accepted。
+- 出站：群必须 ACTIVE、设备必须在线、任务有有效期/租约；UNKNOWN 不回队，明确 `retry_safe=false`。
+- 微信身份：一次性 6 位码、10 分钟有效、哈希存储；支持本人或授权管理员给“仅微信联系人”发起；解绑保留历史并移除群成员当前映射。
+
+尚未取得真实微信版本、授权和授权测试群日志，因此不声明任何 W01–W21 生产可用。

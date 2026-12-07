@@ -1,20 +1,63 @@
 # 真实进度
 
-日期：2026-12-07。状态：P0 设计基线初稿已生成，未通过业务评审或生产验收。未创建实际 Git 仓库、未安装依赖、未运行应用、未执行任何真实微信/付款/物流操作。
+日期：2026-12-07｜状态：P1 基础工程完成并通过当前自动化、PostgreSQL、容器化和真实浏览器验收。
 
-| 前序 P0 编号 | 交付状态 | 证据/限制 |
+P1 证明的是组织、权限、微信绑定/群基座、事务事件、Mock 协议与部署链路可运行；不代表真实 wxauto、银行、物流或完整交易闭环已实现。
+
+## 1. 阶段证据
+
+| 交付 | 状态 | 可复现证据 |
 |---|---|---|
-| P0-001 需求汇总 | 初稿完成 | PRD、REQUIREMENTS、requirements.json |
-| P0-002 范围 | 初稿完成 | PRD、DECISIONS、ROADMAP |
-| P0-003 PRD | 初稿完成 | docs/PRD.md |
-| P0-004 架构 | 初稿完成 | ARCHITECTURE、TECH_STACK |
-| P0-005 DB/ER | 逻辑初稿 | DATABASE、ER_DIAGRAM；无完整 DDL/迁移 |
-| P0-006 权限 | 初稿完成 | PERMISSIONS；无运行权限测试 |
-| P0-007 流程 | 初稿完成 | WORKFLOW；无已运行状态机 |
-| P0-008 Agent 规范 | 初稿完成 | AGENTS.md |
-| P0-009 路线图 | 初稿完成 | ROADMAP、TASKS、TESTING |
-| P0-010 wxauto | 官方 v4 文档核对完成；用户确认前述能力均支持；生产实测及授权凭据待归档，不阻塞 P1 | WECHAT_AGENT、DECISIONS D10 |
-| P0-011 仓库 | 未开始 | 仅设计包目录，不是 Git 仓库 |
-| P0-012 工程 | 未开始 | 下一任务 T004 |
+| 文档与范围审计 | 完成 | 根规范、README、requirements.json、全部 docs 已读取；P1_ENGINEERING_AUDIT 记录冲突与边界 |
+| Monorepo | 完成 | pnpm workspace、三个 React Web、共享包、两个 Python 包、CI、锁文件 |
+| SQLAlchemy/Alembic | 完成 | PostgreSQL 迁移 `e46c99f410aa`；28 张表；SQLite upgrade/downgrade；PostgreSQL partial unique index 校验 |
+| 组织/关系/成员 | 完成 | 企业、供货/采购双关系、邀请注册、仅微信联系人、成员停用与旧会话撤销 |
+| IAM | 完成 P1 范围 | Argon2、签名令牌 + 数据库会话、撤销、登录限流、角色权限、群/对象数据范围 |
+| 微信基础 | Mock 完成 | 一次性绑定/解绑、群唯一活跃、证据登记、激活清单、成员映射、设备登记 |
+| Agent 协议 | Mock 完成 | 心跳、批量消息、逐条 ACK、设备密钥、任务租约、UNKNOWN 不重试、v1 JSON Schema |
+| 一致性 | 完成 | `Idempotency-Key` + 请求摘要、审计、Outbox、Inbox 去重、Worker |
+| 三端 Web | 完成 | 登录、工作台、企业关系、成员/邀请、群/绑定/设备、任务/审计/Outbox；PC 与 390px H5 |
+| Compose | 完成 | PostgreSQL 16、Redis 7、RabbitMQ 3.13、LocalStack S3 4.9.2、API、Worker、Nginx 三端 |
 
-T001/T002：设计草案已生成（待评审）；T003：开发能力基线获用户确认；生产实测及授权待证据，可与 P1 并行；T004–T030：未开始。所有 AT01–AT20 尚未执行。需求状态 planned 不代表已实现。此文件后续只依据可复现证据更新。
+## 2. 实际运行结果
+
+| 验证 | 命令/环境 | 结果 |
+|---|---|---|
+| 后端质量 | `ruff check app tests alembic` | 通过 |
+| 后端测试 | `.venv/bin/pytest -q` | 13 passed |
+| Agent 测试 | `ruff check` + `pytest` | 3 passed |
+| 前端类型 | `pnpm typecheck` | 4 个 workspace 通过 |
+| 前端单测 | `pnpm test` | 1 passed；三个应用无独立单测文件 |
+| 三端构建 | `pnpm build` | Admin/Supplier/Customer 均成功 |
+| 本地 Playwright | 三 Vite 服务 + SQLite API | 4 passed |
+| Compose Playwright | `http://127.0.0.1:8080` | 4 passed |
+| PostgreSQL API | TestClient + Postgres | health、登录、2 关系、2 群通过 |
+| 迁移状态 | `alembic current` | `e46c99f410aa (head)` |
+| Redis | set/get/delete | 通过 |
+| RabbitMQ | 认证连接及 exchange declare | 通过 |
+| S3 | put/get/delete 合成对象 | 通过 |
+| 完整 Compose | API/Worker/Web/基础设施 | 全部健康；三端入口 HTTP 200；Worker 持续运行 |
+
+浏览器 E2E 覆盖内部端完整导航、供应商隔离、采购商隔离、移动端底部导航。容器化 E2E 使用真实 PostgreSQL 数据和 Nginx 代理。
+
+## 3. 修复记录
+
+- 初始 Compose 的 MinIO 镜像标签不可拉取，Docker Hub 仓库无访问权限；改为固定 `localstack/localstack:4.9.2` 的 S3 兼容服务，并实际验证桶初始化。
+- 对象存储初始化容器初次被镜像入口接管，随后改为显式 shell entrypoint；桶策略命令修正后 Exit 0。
+- Nginx 缺少显式 `root` 导致三端入口内部重定向循环 500；补齐后 Admin/Supplier/Customer 均返回 200。
+- 最终重构建后 Worker 因只导入 Outbox 模型、缺少全模型注册而退出；补全 `domain.models` 导入并以 PostgreSQL `--once` 及 Compose 持续运行验证。
+- 移动端 Ant Menu 横向溢出折叠为省略号，改为可滚动自定义按钮导航，并通过 390px E2E。
+- 测试发现 UUID 外键传入字符串和权限错误码不一致，已修复并由测试回归。
+- Redis 连通脚本最初未启用响应解码，属测试脚本问题，应用 `redis_client()` 已使用 `decode_responses=True`。
+
+## 4. 未完成与阻塞
+
+- wxauto/wxautox4 Plus 真实包版本、微信客户端补丁、商业授权、WINDOWS 交互桌面日志和 W01–W21 逐项证据未归档；真实 Adapter 默认关闭。
+- 群成员完整名册、稳定群/群友标识、撤回/退群可靠事件仍无生产契约；高风险操作继续人工核验。
+- MFA、外部企业交接、完整建群/邀请实机流程和独立财务审批属于后续阶段；P1 未伪造。
+- RabbitMQ 已运行并具备传输适配器，但 P1 Worker 以 PostgreSQL Outbox/Inbox 为事实一致性主链；高吞吐 broker 消费拓扑待容量验证。
+- 银行、物流、AI、商品、报价、订单、财务与真实交易闭环未实现。
+
+## 5. 结论
+
+P1 当前可本地开发、可迁移 PostgreSQL、可容器启动、可由三端浏览器登录使用，权限反例、幂等、Outbox/Inbox 和 Mock 外部副作用隔离均有自动化证据。P2 真实微信能力仍须独立验收，不能以本次 Mock/E2E 结果替代。
