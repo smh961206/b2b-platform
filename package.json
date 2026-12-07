@@ -1,0 +1,25 @@
+{
+  "name": "ai-b2b-platform",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "pnpm --recursive --if-present build",
+    "dev:admin": "pnpm --filter @b2b/admin-web dev",
+    "dev:supplier": "pnpm --filter @b2b/supplier-web dev",
+    "dev:customer": "pnpm --filter @b2b/customer-web dev",
+    "lint": "pnpm --recursive --if-present lint",
+    "test": "pnpm --recursive --if-present test",
+    "typecheck": "pnpm --recursive --if-present typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.7.4",
+    "typescript": "5.9.3"
+  }
+}
+
